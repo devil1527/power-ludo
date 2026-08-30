@@ -86,7 +86,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     private int screenHeight = 800;
 
     // Debug: toggle cell number overlay (helps verify movement counts)
-    private static final boolean showCellNumbers = true;
+    private static final boolean showCellNumbers = false;
 
     private GameState providedState;
     private PowerEngine powerEngine;
@@ -105,10 +105,8 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch = new SpriteBatch();
-        font = new BitmapFont();
-        font.getData().setScale(1.2f);
-        smallFont = new BitmapFont();
-        smallFont.getData().setScale(0.9f);
+        font = com.hiddenpower.ludo.render.Fonts.generate(24, com.badlogic.gdx.graphics.Color.WHITE, true);
+        smallFont = com.hiddenpower.ludo.render.Fonts.generate(18, com.badlogic.gdx.graphics.Color.WHITE, false);
 
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
@@ -559,7 +557,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
     private void updateStatusMessage() {
         statusMessage = getAnimalName(gameState.getActivePlayer().getColor())
-                + " (" + getActivePlayerName() + ") — Tap dice to roll.";
+                + " (" + getActivePlayerName() + ") â€” Tap dice to roll.";
     }
 
     private String getActivePlayerName() {
@@ -569,7 +567,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     /**
      * Returns true if the player has pieces in the starting area AND the dice is 6.
      * Used to prevent auto-selection when the player might want to bring out a new piece
-     * (even if the entry is currently blocked — because the blocking piece could move first).
+     * (even if the entry is currently blocked â€” because the blocking piece could move first).
      */
     private boolean hasStartingAreaPiecesWithSix(Player player, int diceValue) {
         if (diceValue != 6) return false;
@@ -598,7 +596,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         powerHud.setScreenSize(screenWidth, screenHeight);
         powerHud.setListener(new PowerHud.PowerListener() {
             @Override public void onPowerResolved(boolean insteadOfMove) {
-                onPowerResolved(insteadOfMove);
+                GamePlayScreen.this.onPowerResolved(insteadOfMove);
             }
             @Override public void onTargetSelectionStarted() { }
             @Override public void onTargetSelectionEnded() { }
@@ -648,6 +646,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
     @Override
     public void dispose() {
+        if (powerHud != null) powerHud.dispose();
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (spriteBatch != null) spriteBatch.dispose();
         if (font != null) font.dispose();

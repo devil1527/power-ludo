@@ -9,6 +9,8 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.hiddenpower.ludo.HiddenPowersLudo;
+import com.hiddenpower.ludo.render.Fonts;
+import com.hiddenpower.ludo.render.UiSkin;
 
 /**
  * Game setup screen: choose the number of players (2, 3, or 4).
@@ -38,12 +40,9 @@ public class GameSetupScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch = new SpriteBatch();
-        titleFont = new BitmapFont();
-        titleFont.getData().setScale(1.8f);
-        bigFont = new BitmapFont();
-        bigFont.getData().setScale(2.4f);
-        font = new BitmapFont();
-        font.getData().setScale(1.2f);
+        titleFont = Fonts.generate(40, new Color(0.95f, 0.82f, 0.35f, 1f), true);
+        bigFont = Fonts.generate(56, new Color(1f, 0.95f, 0.75f, 1f), true);
+        font = Fonts.generate(26, new Color(0.95f, 0.90f, 0.82f, 1f), false);
 
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
@@ -76,27 +75,15 @@ public class GameSetupScreen extends InputAdapter implements Screen {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        for (int i = 0; i < 3; i++) {
-            int count = i + 2;
-            boolean sel = (count == selectedCount);
-            float x = optionRects[i][0], y = optionRects[i][1], w = optionRects[i][2], h = optionRects[i][3];
-            shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.3f));
-            shapeRenderer.rect(x + 4, y - 4, w, h);
-            if (sel) {
-                shapeRenderer.setColor(new Color(0.85f, 0.70f, 0.25f, 1f));
-                shapeRenderer.rect(x - 4, y - 4, w + 8, h + 8);
-            }
-            shapeRenderer.setColor(sel ? new Color(0.55f, 0.38f, 0.18f, 1f) : new Color(0.32f, 0.22f, 0.10f, 1f));
-            shapeRenderer.rect(x, y, w, h);
-        }
-        shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.35f));
-        shapeRenderer.rect(startX + 4, startY - 4, startW, startH);
-        shapeRenderer.setColor(new Color(0.85f, 0.70f, 0.25f, 1f));
-        shapeRenderer.rect(startX, startY, startW, startH);
-        shapeRenderer.end();
 
         spriteBatch.begin();
+        for (int i = 0; i < 3; i++) {
+            int cnt = i + 2;
+            boolean sel = (cnt == selectedCount);
+            float x = optionRects[i][0], y = optionRects[i][1], w = optionRects[i][2], h = optionRects[i][3];
+            UiSkin.drawPanel(spriteBatch, sel ? "yellow" : "grey", x, y, w, h);
+        }
+        UiSkin.drawButton(spriteBatch, "yellow", startX, startY, startW, startH);
         titleFont.setColor(new Color(0.95f, 0.82f, 0.35f, 1f));
         titleFont.draw(spriteBatch, "How many players?", screenWidth / 2f - 155, screenHeight * 0.68f);
         for (int i = 0; i < 3; i++) {

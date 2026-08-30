@@ -90,6 +90,7 @@ public class GameEngine {
         turnState.setPhase(TurnPhase.BEFORE_ROLL);
         state.setCurrentTurn(turnState);
 
+        captureTurnStartSnapshot(state);
         eventBus.publish(new TurnStartEvent(activePlayer.getColor(), 0));
 
         return turnState;
@@ -134,10 +135,10 @@ public class GameEngine {
      * <p>
      * When a player rolls three consecutive 6s:
      * <ul>
-     *   <li>The third roll's movement is discarded (no piece moves)</li>
-     *   <li>All piece movements from the first two rolls are retained</li>
-     *   <li>Any power effects already applied are retained</li>
-     *   <li>Any consumed powers remain consumed</li>
+     *   <li>The ENTIRE turn is nullified: all pieces revert to their turn-start positions</li>
+     *   <li>All movements from rolls 1 and 2 (including captures) are undone</li>
+     *   <li>Piece positions are restored from the snapshot taken at beginTurn</li>
+     *   <li>The player's consecutive-six counter is reset to 0</li>
      *   <li>The turn phase is set to TURN_END</li>
      *   <li>The player's consecutive-six counter is reset to 0</li>
      * </ul>
@@ -150,6 +151,10 @@ public class GameEngine {
         Player activePlayer = turnState.getActivePlayer();
 
         turnState.setPhase(TurnPhase.TURN_END);
+        // Full turn reversion: undo every piece movement made during this turn
+        // sequence (including captures), returning all pieces to their turn-start
+        // positions. The third six nullifies the entire turn.
+        restoreTurnStartSnapshot(state);
         activePlayer.setConsecutiveSixCount(0);
         turnState.setConsecutiveSixCount(0);
 
@@ -162,7 +167,7 @@ public class GameEngine {
      * Calculates the destination using the {@link IMoveValidator}, updates the
      * piece's location, and publishes a {@link PieceMoveEvent}.
      * <p>
-     * NOTE: This method does NOT check for captures — that is handled separately.
+     * NOTE: This method does NOT check for captures â€” that is handled separately.
      *
      * @param state the current game state
      * @param piece the piece to move
@@ -187,11 +192,41 @@ public class GameEngine {
      * Advances the turn state to the next phase in sequence.
      * <p>
      * Phase progression:
-     * BEFORE_ROLL → DICE_ROLL → AFTER_ROLL → MOVEMENT → MOVE_EXECUTION → CAPTURE_CHECK → TURN_END
+     * BEFORE_ROLL â†’ DICE_ROLL â†’ AFTER_ROLL â†’ MOVEMENT â†’ MOVE_EXECUTION â†’ CAPTURE_CHECK â†’ TURN_END
      *
      * @param turnState the current turn state
      * @return the updated turn state with the next phase set
      */
+    /**
+     * Captures the current locations of ALL pieces (all players) as the turn-start
+     * snapshot. Called at beginTurn (the start of a turn sequence), NOT at beginBonusTurn,
+     * so the snapshot spans the entire six-bonus sequence.
+     */
+    private void captureTurnStartSnapshot(GameState state) {
+        java.util.Map<Piece, PieceLocation> snapshot = new java.util.HashMap<>();
+        for (Player player : state.getPlayers()) {
+            for (Piece piece : player.getPieces()) {
+                snapshot.put(piece, piece.getLocation());
+            }
+        }
+        state.setTurnStartSnapshot(snapshot);
+    }
+
+    /**
+     * Restores all pieces to their turn-start snapshot positions, undoing every
+     * move made during the turn sequence. Used to nullify a turn on a third six.
+     */
+    private void restoreTurnStartSnapshot(GameState state) {
+        java.util.Map<Piece, PieceLocation> snapshot = state.getTurnStartSnapshot();
+        if (snapshot == null) {
+            return;
+        }
+        for (java.util.Map.Entry<Piece, PieceLocation> entry : snapshot.entrySet()) {
+            entry.getKey().setLocation(entry.getValue());
+        }
+    }
+
+
     public TurnState advancePhase(TurnState turnState) {
         TurnPhase currentPhase = turnState.getPhase();
         TurnPhase nextPhase;
@@ -216,7 +251,7 @@ public class GameEngine {
                 nextPhase = TurnPhase.TURN_END;
                 break;
             case TURN_END:
-                // Already at the end — stay at TURN_END
+                // Already at the end â€” stay at TURN_END
                 nextPhase = TurnPhase.TURN_END;
                 break;
             default:
@@ -336,7 +371,7 @@ public class GameEngine {
      * @return true if a bonus turn should be granted
      */
     public boolean shouldGrantBonusTurn(TurnState turn, CaptureResult captureResult) {
-        // Third consecutive 6 takes absolute precedence — no bonus regardless of capture
+        // Third consecutive 6 takes absolute precedence â€” no bonus regardless of capture
         if (isThirdConsecutiveSix(turn)) {
             return false;
         }
@@ -416,7 +451,7 @@ public class GameEngine {
             lastPlayer.setEliminated(true);
             state.setMatchOver(true);
         } else if (activePlayers.isEmpty()) {
-            // All players completed — match is over
+            // All players completed â€” match is over
             state.setMatchOver(true);
         }
     }
@@ -500,7 +535,7 @@ public class GameEngine {
         switch (playerCount) {
             case 2:
                 players.add(new Player(PlayerColor.RED));
-                players.add(new Player(PlayerColor.YELLOW));
+                players.add(new Player(PlayerColor.GREEN));
                 break;
             case 3:
                 players.add(new Player(PlayerColor.RED));

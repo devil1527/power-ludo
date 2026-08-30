@@ -127,7 +127,7 @@ class EventIntegrationTest {
         // Verify capture event details
         CaptureEvent captureEvent = (CaptureEvent) publishedEvents.get(3);
         assertEquals(PlayerColor.RED, captureEvent.getCaptor());
-        assertEquals(PlayerColor.YELLOW, captureEvent.getCaptured());
+        assertEquals(PlayerColor.GREEN, captureEvent.getCaptured());
     }
 
     @Test

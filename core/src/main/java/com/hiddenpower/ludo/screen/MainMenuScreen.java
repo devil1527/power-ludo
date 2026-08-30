@@ -9,6 +9,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.InputAdapter;
 import com.hiddenpower.ludo.HiddenPowersLudo;
+import com.hiddenpower.ludo.render.Fonts;
+import com.hiddenpower.ludo.render.UiSkin;
 
 /**
  * Main menu screen: game title and a "New Game" button.
@@ -38,12 +40,9 @@ public class MainMenuScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch = new SpriteBatch();
-        titleFont = new BitmapFont();
-        titleFont.getData().setScale(2.4f);
-        buttonFont = new BitmapFont();
-        buttonFont.getData().setScale(1.4f);
-        subFont = new BitmapFont();
-        subFont.getData().setScale(1.0f);
+        titleFont = Fonts.generate(56, new Color(0.95f, 0.82f, 0.35f, 1f), true);
+        buttonFont = Fonts.generate(30, new Color(0.15f, 0.10f, 0.03f, 1f), false);
+        subFont = Fonts.generate(20, new Color(0.80f, 0.75f, 0.65f, 1f), false);
 
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
@@ -81,16 +80,10 @@ public class MainMenuScreen extends InputAdapter implements Screen {
         shapeRenderer.setColor(new Color(0.30f, 0.19f, 0.08f, 0.95f));
         shapeRenderer.rect((screenWidth - 520f) / 2f, screenHeight * 0.62f, 520f, 130f);
 
-        // Button
-        shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.35f));
-        shapeRenderer.rect(btnX + 4, btnY - 4, btnW, btnH);
-        shapeRenderer.setColor(new Color(0.85f, 0.70f, 0.25f, 1f));
-        shapeRenderer.rect(btnX, btnY, btnW, btnH);
-        shapeRenderer.setColor(new Color(0.95f, 0.82f, 0.35f, 1f));
-        shapeRenderer.rect(btnX + 3, btnY + 3, btnW - 6, btnH - 6);
         shapeRenderer.end();
 
         spriteBatch.begin();
+        UiSkin.drawButton(spriteBatch, "yellow", btnX, btnY, btnW, btnH);
         titleFont.setColor(new Color(0.95f, 0.82f, 0.35f, 1f));
         titleFont.draw(spriteBatch, "HIDDEN POWERS", (screenWidth - 520f) / 2f + 40, screenHeight * 0.62f + 105);
         titleFont.setColor(new Color(0.92f, 0.88f, 0.80f, 1f));
@@ -108,7 +101,7 @@ public class MainMenuScreen extends InputAdapter implements Screen {
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         float worldY = screenHeight - screenY;
         if (screenX >= btnX && screenX <= btnX + btnW && worldY >= btnY && worldY <= btnY + btnH) {
-            game.setScreen(new GameSetupScreen(game));
+            game.showModeSelect();
             return true;
         }
         return false;

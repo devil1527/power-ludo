@@ -14,6 +14,7 @@ import com.hiddenpower.ludo.power.PowerDefinition;
 import com.hiddenpower.ludo.power.PowerInstance;
 import com.hiddenpower.ludo.power.PowerSelectionLogic;
 import com.hiddenpower.ludo.render.BoardRenderer;
+import com.hiddenpower.ludo.render.Fonts;
 
 import java.util.List;
 
@@ -139,12 +140,9 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch = new SpriteBatch();
-        titleFont = new BitmapFont();
-        titleFont.getData().setScale(1.7f);
-        font = new BitmapFont();
-        font.getData().setScale(1.0f);
-        smallFont = new BitmapFont();
-        smallFont.getData().setScale(0.75f);
+        titleFont = Fonts.generate(38, new Color(0.95f, 0.92f, 0.85f, 1f), true);
+        font = Fonts.generate(22, new Color(0.95f, 0.92f, 0.85f, 1f), false);
+        smallFont = Fonts.generate(16, new Color(0.80f, 0.75f, 0.66f, 1f), false);
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
         layout();

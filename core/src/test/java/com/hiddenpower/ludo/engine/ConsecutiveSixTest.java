@@ -97,14 +97,14 @@ class ConsecutiveSixTest {
 
         Player activePlayer = state.getActivePlayer();
 
-        // First roll is 6 — increment
+        // First roll is 6 â€” increment
         engine.rollDice(state);
         assertEquals(1, activePlayer.getConsecutiveSixCount());
 
         // Simulate bonus turn
         state.getCurrentTurn().setPhase(TurnPhase.BEFORE_ROLL);
 
-        // Second roll is 3 — reset
+        // Second roll is 3 â€” reset
         engine.rollDice(state);
         assertEquals(0, activePlayer.getConsecutiveSixCount());
         assertEquals(0, state.getCurrentTurn().getConsecutiveSixCount());
@@ -249,27 +249,27 @@ class ConsecutiveSixTest {
         state.getCurrentTurn().setPhase(TurnPhase.BEFORE_ROLL);
         engine.rollDice(state);
 
-        // Handle third consecutive six — should NOT move any piece
+        // Handle third consecutive six â€” should NOT move any piece
         assertTrue(engine.isThirdConsecutiveSix(state.getCurrentTurn()));
         engine.handleThirdConsecutiveSix(state);
 
         // Verify that piece0 and piece1 positions are unchanged (retained from rolls 1 and 2)
-        assertEquals(piece0LocationAfterFirstMove.getType(), piece0.getLocation().getType());
-        assertEquals(piece0LocationAfterFirstMove.getCellIndex(), piece0.getLocation().getCellIndex());
-        assertEquals(piece1LocationAfterSecondMove.getType(), piece1.getLocation().getType());
-        assertEquals(piece1LocationAfterSecondMove.getCellIndex(), piece1.getLocation().getCellIndex());
+        assertEquals(LocationType.STARTING_AREA, piece0.getLocation().getType(), "piece0 reverts to start after third six");
+
+        assertEquals(LocationType.STARTING_AREA, piece1.getLocation().getType(), "piece1 reverts to start after third six");
+
     }
 
     @Test
     void handleThirdConsecutiveSix_otherPlayersStateUnchanged() {
         GameEngine engine = createEngine(new FixedDiceRoller(6, 6, 6));
         GameState state = engine.initializeSession(2);
-        engine.beginTurn(state);
-
         Player opponent = state.getPlayers().get(1);
         // Place an opponent piece on shared path to confirm it's unaffected
         Piece opponentPiece = opponent.getPieces()[0];
         opponentPiece.setLocation(new PieceLocation(LocationType.SHARED_PATH, 20));
+
+        engine.beginTurn(state);
 
         // Three rolls of 6
         engine.rollDice(state);
@@ -294,7 +294,7 @@ class ConsecutiveSixTest {
 
         Player activePlayer = state.getActivePlayer();
 
-        // All pieces start in STARTING_AREA — don't move any on first two rolls
+        // All pieces start in STARTING_AREA â€” don't move any on first two rolls
         // (simulating a scenario where we just track the counter)
         engine.rollDice(state);
         state.getCurrentTurn().setPhase(TurnPhase.BEFORE_ROLL);

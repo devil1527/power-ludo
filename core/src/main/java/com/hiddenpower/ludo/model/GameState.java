@@ -20,6 +20,10 @@ public class GameState {
     private List<Player> rankings;          // Completed players in finish order
     private boolean matchOver;
 
+    /** Snapshot of all piece locations at the start of the current turn sequence,
+     * used to revert the entire turn on a third consecutive six. */
+    private java.util.Map<Piece, PieceLocation> turnStartSnapshot;
+
     /**
      * Creates a new GameState with the given board and players.
      * <p>
@@ -108,6 +112,16 @@ public class GameState {
      *
      * @return the active Player
      */
+    /** Returns the snapshot of piece locations captured at the current turn sequence start. */
+    public java.util.Map<Piece, PieceLocation> getTurnStartSnapshot() {
+        return turnStartSnapshot;
+    }
+
+    /** Sets the snapshot of piece locations for the current turn sequence. */
+    public void setTurnStartSnapshot(java.util.Map<Piece, PieceLocation> snapshot) {
+        this.turnStartSnapshot = snapshot;
+    }
+
     public Player getActivePlayer() {
         return players.get(activePlayerIndex);
     }

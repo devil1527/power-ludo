@@ -430,13 +430,13 @@ class TurnProperties {
         // Handle third consecutive six — discards third movement, ends turn
         engine.handleThirdConsecutiveSix(state);
 
-        // Verify: piece A position PRESERVED (from first roll)
-        assertEquals(pieceAAfterMove1, pieceA.getLocation(),
-                "Piece A position should be preserved after third-six handling");
+        // Verify: piece A REVERTED to its turn-start position (third six nullifies turn)
+        assertEquals(new PieceLocation(LocationType.SHARED_PATH, pieceAStart), pieceA.getLocation(),
+                "Piece A should revert to its start position after third six");
 
-        // Verify: piece B position PRESERVED (from second roll)
-        assertEquals(pieceBAfterMove2, pieceB.getLocation(),
-                "Piece B position should be preserved after third-six handling");
+        // Verify: piece B REVERTED to its turn-start position
+        assertEquals(new PieceLocation(LocationType.SHARED_PATH, pieceBStart), pieceB.getLocation(),
+                "Piece B should revert to its start position after third six");
 
         // Verify: phase is TURN_END
         assertEquals(TurnPhase.TURN_END, state.getCurrentTurn().getPhase(),

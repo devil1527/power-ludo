@@ -13,7 +13,9 @@ import com.hiddenpower.ludo.power.LoadResult;
 import com.hiddenpower.ludo.power.PowerDefinition;
 import com.hiddenpower.ludo.power.PowerLoader;
 import com.hiddenpower.ludo.screen.GamePlayScreen;
+import com.hiddenpower.ludo.screen.GameSetupScreen;
 import com.hiddenpower.ludo.screen.MainMenuScreen;
+import com.hiddenpower.ludo.screen.ModeSelectScreen;
 import com.hiddenpower.ludo.screen.PowerSelectionScreen;
 import com.hiddenpower.ludo.screen.VictoryScreen;
 
@@ -43,6 +45,16 @@ public class HiddenPowersLudo extends Game {
 
     public void showMainMenu() {
         setScreen(new MainMenuScreen(this));
+    }
+
+    /** Shows the mode-selection screen (Offline active, Online coming soon). */
+    public void showModeSelect() {
+        setScreen(new ModeSelectScreen(this));
+    }
+
+    /** Shows the player-count setup screen. */
+    public void showGameSetup() {
+        setScreen(new GameSetupScreen(this));
     }
 
     public void startPowerSelection(int playerCount) {

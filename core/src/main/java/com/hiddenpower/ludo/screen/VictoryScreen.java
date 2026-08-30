@@ -12,6 +12,8 @@ import com.hiddenpower.ludo.HiddenPowersLudo;
 import com.hiddenpower.ludo.model.Player;
 import com.hiddenpower.ludo.model.PlayerColor;
 import com.hiddenpower.ludo.render.BoardRenderer;
+import com.hiddenpower.ludo.render.Fonts;
+import com.hiddenpower.ludo.render.UiSkin;
 
 import java.util.List;
 
@@ -36,10 +38,8 @@ public class VictoryScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch = new SpriteBatch();
-        titleFont = new BitmapFont();
-        titleFont.getData().setScale(2.2f);
-        font = new BitmapFont();
-        font.getData().setScale(1.3f);
+        titleFont = Fonts.generate(50, new Color(0.95f, 0.82f, 0.35f, 1f), true);
+        font = Fonts.generate(28, new Color(0.92f, 0.88f, 0.80f, 1f), false);
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
         layout();
@@ -93,12 +93,9 @@ public class VictoryScreen extends InputAdapter implements Screen {
             shapeRenderer.setColor(pc);
             shapeRenderer.circle(listX + 34, y + rowH / 2f, 16);
         }
-        shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.35f));
-        shapeRenderer.rect(btnX + 4, btnY - 4, btnW, btnH);
-        shapeRenderer.setColor(new Color(0.85f, 0.70f, 0.25f, 1f));
-        shapeRenderer.rect(btnX, btnY, btnW, btnH);
         shapeRenderer.end();
         spriteBatch.begin();
+        UiSkin.drawButton(spriteBatch, "yellow", btnX, btnY, btnW, btnH);
         titleFont.setColor(new Color(0.95f, 0.82f, 0.35f, 1f));
         titleFont.draw(spriteBatch, "RESULTS", screenWidth / 2f - 75, screenHeight * 0.82f);
         for (int i = 0; i < rankings.size(); i++) {

@@ -14,6 +14,8 @@ import com.hiddenpower.ludo.power.PowerAvailability;
 import com.hiddenpower.ludo.power.PowerDefinition;
 import com.hiddenpower.ludo.power.PowerEngine;
 import com.hiddenpower.ludo.power.PowerInstance;
+import com.hiddenpower.ludo.render.Fonts;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +60,10 @@ public class PowerHud {
 
     // Provides piece screen positions for target hit-testing/highlighting
     private final PieceLocator pieceLocator;
+    // Owned fonts (crisp, fixed-size) so we never scale a baked font.
+    private BitmapFont labelFont;   // ~18px
+    private BitmapFont subFont;     // ~13px
+    private BitmapFont revealFont;  // ~40px
 
     public interface PieceLocator {
         float[] getPieceScreenXY(Piece piece);
@@ -225,8 +231,25 @@ public class PowerHud {
         if (listener != null) listener.onPowerResolved(iom);
     }
 
+    /** Lazily generates the HUD's own crisp fonts (needs GL context, so not in ctor). */
+    private void ensureFonts() {
+        if (labelFont == null) {
+            labelFont = Fonts.generate(18, com.badlogic.gdx.graphics.Color.WHITE, true);
+            subFont = Fonts.generate(13, com.badlogic.gdx.graphics.Color.WHITE, false);
+            revealFont = Fonts.generate(42, com.badlogic.gdx.graphics.Color.WHITE, true);
+        }
+    }
+
+    /** Disposes owned fonts. Call from the host screen dispose(). */
+    public void dispose() {
+        if (labelFont != null) labelFont.dispose();
+        if (subFont != null) subFont.dispose();
+        if (revealFont != null) revealFont.dispose();
+    }
+
     /** Draws power buttons and target/reveal overlays. Call between its own begin/end. */
     public void render(ShapeRenderer sr, SpriteBatch batch, BitmapFont font, BitmapFont smallFont) {
+        ensureFonts();
         renderPowerButtons(sr, batch, font, smallFont);
         if (state == HudState.SELECTING_TARGET) {
             renderTargetHighlights(sr, batch, smallFont);
@@ -269,14 +292,10 @@ public class PowerHud {
                 label = powers[i].isRevealed() ? powers[i].getDefinition().getName() : ("Power " + (i + 1));
                 sub = availLabel(av);
             }
-            font.getData().setScale(0.8f);
-            font.setColor(new Color(0.98f, 0.96f, 0.90f, 1f));
-            font.draw(batch, label, x + 8, y + h - 12);
-            font.getData().setScale(1.2f);
-            smallFont.setColor(new Color(0.90f, 0.88f, 0.80f, 0.85f));
-            smallFont.getData().setScale(0.6f);
-            smallFont.draw(batch, sub, x + 8, y + 15);
-            smallFont.getData().setScale(0.9f);
+            labelFont.setColor(new Color(0.98f, 0.96f, 0.90f, 1f));
+            labelFont.draw(batch, label, x + 8, y + h - 12);
+            subFont.setColor(new Color(0.90f, 0.88f, 0.80f, 0.85f));
+            subFont.draw(batch, sub, x + 8, y + 16);
         }
         batch.end();
     }
@@ -326,13 +345,11 @@ public class PowerHud {
         smallFont.draw(batch, "POWER REVEALED", px + 20, py + ph - 20);
         if (revealPower != null) {
             boolean showName = revealPower.getRevealBehavior() == null || revealPower.getRevealBehavior().isShowName();
-            font.getData().setScale(1.8f);
-            font.setColor(new Color(0.98f, 0.90f, 0.45f, 1f));
+            revealFont.setColor(new Color(0.98f, 0.90f, 0.45f, 1f));
             String nm = showName ? revealPower.getName() : "Hidden Power";
-            font.draw(batch, nm, px + 20, py + ph / 2f + 12);
-            font.getData().setScale(1.2f);
-            smallFont.setColor(new Color(0.85f, 0.82f, 0.74f, 1f));
-            smallFont.draw(batch, revealPower.getCategory().name(), px + 20, py + 34);
+            revealFont.draw(batch, nm, px + 20, py + ph / 2f + 16);
+            subFont.setColor(new Color(0.85f, 0.82f, 0.74f, 1f));
+            subFont.draw(batch, revealPower.getCategory().name(), px + 20, py + 34);
         }
         batch.end();
     }

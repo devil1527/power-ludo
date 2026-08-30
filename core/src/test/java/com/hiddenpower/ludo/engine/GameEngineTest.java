@@ -43,13 +43,13 @@ class GameEngineTest {
     // ========== initializeSession tests ==========
 
     @Test
-    void initializeSession_with2Players_assignsRedAndYellow() {
+    void initializeSession_with2Players_assignsRedAndGreenOppositeCorners() {
         GameEngine engine = createEngine(new FixedDiceRoller(1));
         GameState state = engine.initializeSession(2);
 
         assertEquals(2, state.getPlayers().size());
         assertEquals(PlayerColor.RED, state.getPlayers().get(0).getColor());
-        assertEquals(PlayerColor.YELLOW, state.getPlayers().get(1).getColor());
+        assertEquals(PlayerColor.GREEN, state.getPlayers().get(1).getColor());
     }
 
     @Test
