@@ -42,6 +42,11 @@ public class MoveValidator implements IMoveValidator {
         }
         // In standard Ludo, own pieces CAN share a cell (stacking/blocking).
         // Self-occupation does NOT block movement.
+        // Self-occupation blocks the move: two of the same player pieces
+        // cannot occupy the same cell (spec Property 10).
+        if (isSelfOccupied(state, piece, destination)) {
+            return false;
+        }
         return true;
     }
 
@@ -143,6 +148,10 @@ public class MoveValidator implements IMoveValidator {
      * Checks if the destination cell is already occupied by another piece from the same player.
      */
     private boolean isSelfOccupied(GameState state, Piece movingPiece, PieceLocation destination) {
+        // Multiple pieces may share FINAL_HOME; never block there.
+        if (destination.getType() == LocationType.FINAL_HOME) {
+            return false;
+        }
         PlayerColor owner = movingPiece.getOwner();
 
         // Find the player who owns this piece

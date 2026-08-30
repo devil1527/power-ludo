@@ -26,6 +26,8 @@ import com.hiddenpower.ludo.model.TurnState;
 import com.hiddenpower.ludo.render.BoardRenderer;
 import com.hiddenpower.ludo.render.DiceRenderer;
 import com.hiddenpower.ludo.render.PieceRenderer;
+import com.hiddenpower.ludo.power.PowerEngine;
+import com.hiddenpower.ludo.power.PowerEngineFactory;
 
 import java.util.List;
 
@@ -86,6 +88,15 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     // Debug: toggle cell number overlay (helps verify movement counts)
     private static final boolean showCellNumbers = true;
 
+    private GameState providedState;
+    private PowerEngine powerEngine;
+    private PowerHud powerHud;
+
+    public GamePlayScreen(HiddenPowersLudo game, GameState providedState) {
+        this.game = game;
+        this.providedState = providedState;
+    }
+
     public GamePlayScreen(HiddenPowersLudo game) {
         this.game = game;
     }
@@ -122,12 +133,16 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         EventBus eventBus = new EventBus();
         moveValidator = new MoveValidator();
         gameEngine = new GameEngine(new RandomDiceRoller(), moveValidator, eventBus);
+        powerEngine = PowerEngineFactory.createPowerEngine();
+        powerEngine.registerWithEventBus(eventBus);
 
         // Start a 4-player game
-        gameState = gameEngine.initializeSession(4);
+        if (providedState != null) { gameState = providedState; } else { gameState = gameEngine.initializeSession(4); }
         inputHandler.setGameState(gameState);
 
         // Begin first turn
+        powerEngine.setGameState(gameState);
+        setupPowerHud();
         gameEngine.beginTurn(gameState);
         uiState = UIState.WAITING_FOR_ROLL;
         updateDiceForActivePlayer();
@@ -164,9 +179,15 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
         // Render UI text overlays
         renderUI();
+
+        // Render power HUD (buttons, target highlights, reveal overlay)
+        if (powerHud != null) {
+            powerHud.render(shapeRenderer, spriteBatch, font, smallFont);
+        }
     }
 
     private void update(float delta) {
+        if (powerHud != null) powerHud.update(delta);
         switch (uiState) {
             case ROLLING:
                 boolean rollComplete = diceRenderer.update(delta);
@@ -201,6 +222,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
     @Override
     public void onDiceClicked() {
+        if (powerHud != null && powerHud.isBusy()) return;
         if (uiState != UIState.WAITING_FOR_ROLL) return;
 
         gameEngine.rollDice(gameState);
@@ -221,6 +243,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
     @Override
     public void onPieceClicked(Piece piece) {
+        if (powerHud != null && powerHud.isBusy()) return;
         if (uiState != UIState.WAITING_FOR_PIECE_SELECTION) return;
         if (movablePieces == null || !movablePieces.contains(piece)) return;
 
@@ -300,6 +323,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         if (gameEngine.isGameOver(gameState)) {
             uiState = UIState.GAME_OVER;
             statusMessage = "Game Over! " + getWinnerName() + " wins!";
+            game.showVictory(gameState.getRankings());
             return;
         }
 
@@ -339,6 +363,8 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
     private void advanceToNextTurn() {
         gameEngine.advanceToNextPlayer(gameState);
+        powerEngine.setGameState(gameState);
+        setupPowerHud();
         gameEngine.beginTurn(gameState);
         diceRenderer.reset();
         movablePieces = null;
@@ -561,6 +587,39 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         return rankings.get(0).getColor().name();
     }
 
+    // ========== Power HUD ==========
+
+    private void setupPowerHud() {
+        powerHud = new PowerHud(powerEngine, (piece) -> {
+            Vector2 v = pieceRenderer.getPieceScreenPosition(piece, gameState);
+            return v == null ? null : new float[] { v.x, v.y };
+        });
+        powerHud.setGameState(gameState);
+        powerHud.setScreenSize(screenWidth, screenHeight);
+        powerHud.setListener(new PowerHud.PowerListener() {
+            @Override public void onPowerResolved(boolean insteadOfMove) {
+                onPowerResolved(insteadOfMove);
+            }
+            @Override public void onTargetSelectionStarted() { }
+            @Override public void onTargetSelectionEnded() { }
+        });
+        inputHandler.setTouchPreProcessor((x, y) -> powerHud.handleTouch(x, y));
+    }
+
+    /** Called by PowerHud after a power fully resolves (post reveal). */
+    private void onPowerResolved(boolean insteadOfMove) {
+        inputHandler.setGameState(gameState);
+        if (insteadOfMove) {
+            // Power replaced normal movement: run post-move processing (capture, bonus, turn end).
+            lastMovedPiece = null;
+            movablePieces = null;
+            inputHandler.setSelectablePieces(null);
+            onMoveAnimationComplete();
+        }
+        updateStatusMessage();
+    }
+
+
     // ========== Screen Lifecycle ==========
 
     @Override
@@ -569,6 +628,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         this.screenHeight = height;
         inputHandler.setScreenHeight(height);
         boardRenderer.recalculateLayout(width, height);
+        if (powerHud != null) powerHud.setScreenSize(width, height);
         float[] boardRect = boardRenderer.getBoardRect();
         diceRenderer.setBoardRect(boardRect[0], boardRect[1], boardRect[2]);
         updateDiceForActivePlayer();

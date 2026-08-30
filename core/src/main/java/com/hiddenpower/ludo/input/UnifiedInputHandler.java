@@ -40,6 +40,10 @@ public class UnifiedInputHandler extends InputAdapter {
 
     private static final float PIECE_HIT_RADIUS = 28f; // Large hit area for mobile
 
+    public interface TouchPreProcessor { boolean onTouch(float worldX, float worldY); }
+    private TouchPreProcessor preProcessor;
+    public void setTouchPreProcessor(TouchPreProcessor p) { this.preProcessor = p; }
+
     public UnifiedInputHandler(BoardRenderer boardRenderer, DiceRenderer diceRenderer) {
         this.boardRenderer = boardRenderer;
         this.diceRenderer = diceRenderer;
@@ -69,6 +73,9 @@ public class UnifiedInputHandler extends InputAdapter {
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         if (!inputEnabled || callback == null) return false;
+        if (preProcessor != null && preProcessor.onTouch((float) screenX, (float) (screenHeight - screenY))) {
+            return true;
+        }
 
         // LibGDX screen coordinates have Y=0 at top, convert to world Y=0 at bottom
         float worldX = screenX;

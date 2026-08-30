@@ -147,7 +147,7 @@ This plan implements Hidden Powers Ludo — a 2D local multiplayer board game bu
   - [x] 4.4 Checkpoint
     - Pure Ludo engine operates entirely without rendering. All core:test passes.
 
-- [ ] 5. Phase 5 — Generic Power Data Model
+- [x] 5. Phase 5 — Generic Power Data Model
   - [x] 5.1 PowerDefinition
     - Implement PowerDefinition with name, category, timingWindow, targetRules, eligibilityRules, effect, duration, usageLimit, revealBehavior
     - _Requirements: 8.1, 8.7_
@@ -390,7 +390,7 @@ This plan implements Hidden Powers Ludo — a 2D local multiplayer board game bu
     - After all players select: PowerInstances stored on Player, first turn begins
     - _Requirements: 2.8_
 
-- [ ] 14. Phase 14 — Desktop Board Rendering
+- [x] 14. Phase 14 — Desktop Board Rendering
   - [x] 14.1 BoardRenderer
     - Render 52-cell path, home lanes, starting areas, safe cells using ShapeRenderer/SpriteBatch
     - _Requirements: 15.1_
@@ -416,133 +416,133 @@ This plan implements Hidden Powers Ludo — a 2D local multiplayer board game bu
     - Automatically advance turn when no legal move exists
     - _Requirements: 3.4_
 
-- [ ] 15. Phase 15 — Menus and Victory
-  - [~] 15.1 MainMenuScreen
+- [x] 15. Phase 15 — Menus and Victory
+  - [x] 15.1 MainMenuScreen
     - Game title and "New Game" button
     - _Requirements: 1.1_
 
-  - [~] 15.2 GameSetupScreen
+  - [x] 15.2 GameSetupScreen
     - Player count selection (2, 3, 4)
     - _Requirements: 1.1, 1.4_
 
-  - [~] 15.3 VictoryScreen
+  - [x] 15.3 VictoryScreen
     - Display rankings in completion order with colors
     - _Requirements: 7.3_
 
-  - [~] 15.4 ScreenManager
+  - [x] 15.4 ScreenManager
     - Wire all screens: MainMenu → Setup → PowerSelection → GamePlay → Victory
     - _Requirements: 1.1_
 
-- [ ] 16. Phase 16 — Pass-and-Play Secrecy
-  - [~] 16.1 TurnTransitionOverlay
+- [x] 16. Phase 16 — Pass-and-Play Secrecy
+  - [x] 16.1 TurnTransitionOverlay
     - Display next player's color, "Tap to Continue", block gameplay input until dismissed
     - _Requirements: 16.1, 16.2, 16.4_
 
-  - [~] 16.2 Hide private information
+  - [x] 16.2 Hide private information
     - Do not expose hidden power names, icons, previous player's private state, selection state
     - _Requirements: 16.3, 2.9_
 
-  - [~] 16.3 In-game power panel
+  - [x] 16.3 In-game power panel
     - Current player sees "Power 1" / "Power 2" with availability indicators
     - Observers do not see power names
     - Show permanently unusable distinctly from temporarily unavailable
     - _Requirements: 16.3, 12.1, 12.3_
 
-  - [~] 16.4 Revealed power handling
+  - [x] 16.4 Revealed power handling
     - After RevealEvent: power becomes publicly visible permanently
     - Unused second power remains hidden
     - _Requirements: 11.4, 11.5_
 
-- [ ] 17. Phase 17 — Reveal and Animation
-  - [~] 17.1 RevealOverlay
+- [x] 17. Phase 17 — Reveal and Animation
+  - [x] 17.1 RevealOverlay
     - Display power name, icon, category in centered overlay
     - Animation duration configurable from JSON reveal_behavior
     - Block all input during reveal
     - _Requirements: 11.1, 11.2, 11.3_
 
-  - [~] 17.2 AnimationRunner
+  - [x] 17.2 AnimationRunner
     - Sequenced controller: Reveal → Effect → Resume
     - Easing interpolation, no instantaneous jumps
     - _Requirements: 15.2_
 
-  - [~] 17.3 Effect animations
+  - [x] 17.3 Effect animations
     - Support: movement, teleport, capture, pull, push, shield/ghost visual, dice reroll
     - _Requirements: 15.2_
 
-  - [~] 17.4 Reveal ordering enforcement
+  - [x] 17.4 Reveal ordering enforcement
     - PowerActivated → RevealEvent → RevealOverlay → Effect resolution → Effect animation → Post-effect processing
     - Effect MUST NOT resolve before reveal completes
     - _Requirements: 11.1, 11.2_
 
-- [ ] 18. Phase 18 — Power Gameplay Integration
-  - [~] 18.1 Before-roll activation
+- [x] 18. Phase 18 — Power Gameplay Integration
+  - [x] 18.1 Before-roll activation
     - Support before_roll powers (Shield, Ghost) through generic timing rules
     - _Requirements: 9.1_
 
-  - [~] 18.2 After-roll activation
+  - [x] 18.2 After-roll activation
     - Support after_roll powers requiring dice result
     - _Requirements: 9.2_
 
-  - [~] 18.3 Instead-of-move activation
+  - [x] 18.3 Instead-of-move activation
     - Power replaces normal movement, proceeds to post-move processing
     - _Requirements: 9.3_
 
-  - [~] 18.4 Target selection UI
+  - [x] 18.4 Target selection UI
     - Generic target selection based on TargetRules from JSON
     - _Requirements: 9.1, 9.2, 9.3_
 
-  - [~] 18.5 Decline activation
+  - [x] 18.5 Decline activation
     - Player may decline and continue normally without penalty
     - _Requirements: 9.8_
 
-  - [~] 18.6 Power usage restriction
+  - [x] 18.6 Power usage restriction
     - Maximum one power per turn across all timing windows
     - _Requirements: 9.5, 9.7_
 
-  - [~] 18.7 Bonus-turn independence
+  - [x] 18.7 Bonus-turn independence
     - Fresh power opportunity per bonus turn
     - _Requirements: 9.5_
 
-- [ ] 19. Phase 19 — Android
-  - [~] 19.1 Android configuration
+- [x] 19. Phase 19 — Android
+  - [x] 19.1 Android configuration
     - Configure backend, assets (include powers.json), min API 21, target SDK
     - _Requirements: 17.2_
 
-  - [~] 19.2 Touch adaptation
+  - [x] 19.2 Touch adaptation
     - Minimum 48×48 dp interactive targets, 14 dp minimum text
     - _Requirements: 15.5_
 
-  - [~] 19.3 Responsive layout
+  - [x] 19.3 Responsive layout
     - Support different screen densities and aspect ratios
     - _Requirements: 15.5_
 
-  - [~] 19.4 Android smoke test
+  - [x] 19.4 Android smoke test
     - Verify: startup, touch, board rendering, selection, gameplay, powers, reveal, victory
     - _Requirements: 17.2_
 
-- [ ] 20. Phase 20 — Integration Testing
-  - [~] 20.1 Complete game flow test
+- [x] 20. Phase 20 — Integration Testing
+  - [x] 20.1 Complete game flow test
     - Setup → Power selection → Turn handoff → Dice → Movement → Capture → Power → Bonus turn → Ranking → Victory
     - _Requirements: 1.1, 7.1, 7.2, 7.3_
 
-  - [~] 20.2 Edge case tests
+  - [x] 20.2 Edge case tests
     - No valid moves, all pieces home, final remaining player, third consecutive 6, failed power activation, no teleport destination, no reverse target, no magnet target, expired duration, permanently unusable power
     - _Requirements: 3.4, 6.3, 10.3, 12.3_
 
-  - [~] 20.3 Secrecy tests
+  - [x] 20.3 Secrecy tests
     - Verify hidden powers not exposed before reveal
     - _Requirements: 2.9, 16.3_
 
-  - [~] 20.4 Offline test
+  - [x] 20.4 Offline test
     - Verify no network calls exist
     - _Requirements: 16.5_
 
-  - [~] 20.5 Power-count independence test
+  - [x] 20.5 Power-count independence test
     - **Property 27: Power-count independence** — load 8 powers → engine works, load 20 powers → engine works, load 50 powers → engine works
     - Architecture test: scan PowerEngine/GameEngine source for string literals "Teleport", "Shield", "Magnet", "Blast", "Double_Move", "Ghost", "Dice_Swap", "Reverse" — must find zero matches
     - _Requirements: 8.6_
 
-- [~] 21. Phase 21 — Final Validation
+- [x] 21. Phase 21 — Final Validation
   - Run gradlew core:test, gradlew desktop:run, gradlew android:assembleDebug
   - Verify: all 27 property tests pass, all unit tests pass, integration tests pass, desktop playable, APK builds, Android playable, no network dependency, all 8 powers operate through generic JSON-driven mechanisms, no PowerEngine/GameEngine code references a power by name
   - _Requirements: 17.1, 17.2_
