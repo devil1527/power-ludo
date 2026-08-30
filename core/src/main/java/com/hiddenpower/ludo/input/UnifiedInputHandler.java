@@ -1,0 +1,137 @@
+package com.hiddenpower.ludo.input;
+
+import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.math.Vector2;
+import com.hiddenpower.ludo.model.GameState;
+import com.hiddenpower.ludo.model.Piece;
+import com.hiddenpower.ludo.model.PlayerColor;
+import com.hiddenpower.ludo.render.BoardRenderer;
+import com.hiddenpower.ludo.render.DiceRenderer;
+
+import java.util.List;
+
+/**
+ * Unified input handler that maps mouse clicks (desktop) and touch taps (android)
+ * to game actions.
+ * <p>
+ * Game actions:
+ * - Click on dice area → roll dice
+ * - Click on a movable piece → select that piece for movement
+ * <p>
+ * Mobile-friendly: 28px hit radius for pieces, generous dice hit area.
+ */
+public class UnifiedInputHandler extends InputAdapter {
+
+    /**
+     * Callback interface for game actions triggered by input.
+     */
+    public interface InputCallback {
+        void onDiceClicked();
+        void onPieceClicked(Piece piece);
+    }
+
+    private final BoardRenderer boardRenderer;
+    private final DiceRenderer diceRenderer;
+    private InputCallback callback;
+    private GameState gameState;
+    private List<Piece> selectablePieces;
+    private boolean inputEnabled;
+    private int screenHeight = 800;
+
+    private static final float PIECE_HIT_RADIUS = 28f; // Large hit area for mobile
+
+    public UnifiedInputHandler(BoardRenderer boardRenderer, DiceRenderer diceRenderer) {
+        this.boardRenderer = boardRenderer;
+        this.diceRenderer = diceRenderer;
+        this.inputEnabled = true;
+    }
+
+    public void setCallback(InputCallback callback) {
+        this.callback = callback;
+    }
+
+    public void setGameState(GameState gameState) {
+        this.gameState = gameState;
+    }
+
+    public void setSelectablePieces(List<Piece> selectablePieces) {
+        this.selectablePieces = selectablePieces;
+    }
+
+    public void setInputEnabled(boolean enabled) {
+        this.inputEnabled = enabled;
+    }
+
+    public void setScreenHeight(int height) {
+        this.screenHeight = height;
+    }
+
+    @Override
+    public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+        if (!inputEnabled || callback == null) return false;
+
+        // LibGDX screen coordinates have Y=0 at top, convert to world Y=0 at bottom
+        float worldX = screenX;
+        float worldY = screenHeight - screenY;
+
+        // Check dice click first (large target)
+        if (isDiceClicked(worldX, worldY)) {
+            callback.onDiceClicked();
+            return true;
+        }
+
+        // Check piece click
+        if (selectablePieces != null && gameState != null) {
+            Piece clickedPiece = findClickedPiece(worldX, worldY);
+            if (clickedPiece != null) {
+                callback.onPieceClicked(clickedPiece);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean isDiceClicked(float worldX, float worldY) {
+        float[] bounds = diceRenderer.getBounds();
+        return worldX >= bounds[0] && worldX <= bounds[0] + bounds[2]
+                && worldY >= bounds[1] && worldY <= bounds[1] + bounds[3];
+    }
+
+    private Piece findClickedPiece(float worldX, float worldY) {
+        if (selectablePieces == null) return null;
+
+        for (Piece piece : selectablePieces) {
+            Vector2 pos = getPiecePosition(piece);
+            if (pos == null) continue;
+
+            float dist = Vector2.dst(worldX, worldY, pos.x, pos.y);
+            if (dist <= PIECE_HIT_RADIUS) {
+                return piece;
+            }
+        }
+        return null;
+    }
+
+    private Vector2 getPiecePosition(Piece piece) {
+        int cellSize = boardRenderer.getCellSize();
+        PlayerColor color = piece.getOwner();
+
+        switch (piece.getLocation().getType()) {
+            case STARTING_AREA:
+                Vector2 startPos = boardRenderer.getStartingAreaPosition(color, piece.getId());
+                return new Vector2(startPos.x + cellSize / 2f, startPos.y + cellSize / 2f);
+
+            case SHARED_PATH:
+                Vector2 pathPos = boardRenderer.getSharedPathPosition(piece.getLocation().getCellIndex());
+                return new Vector2(pathPos.x + cellSize / 2f, pathPos.y + cellSize / 2f);
+
+            case HOME_LANE:
+                Vector2 lanePos = boardRenderer.getHomeLanePosition(color, piece.getLocation().getCellIndex());
+                return new Vector2(lanePos.x + cellSize / 2f, lanePos.y + cellSize / 2f);
+
+            default:
+                return null;
+        }
+    }
+}

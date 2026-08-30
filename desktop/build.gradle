@@ -1,0 +1,27 @@
+apply plugin: 'application'
+
+application {
+    mainClass = 'com.hiddenpower.ludo.desktop.DesktopLauncher'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+}
+
+jar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    archiveBaseName.set('hidden-powers-ludo-desktop')
+    dependsOn configurations.runtimeClasspath
+
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+
+    manifest {
+        attributes 'Main-Class': application.mainClass.get()
+    }
+}
+
+sourceSets.main.resources.srcDirs += ["${project.rootDir}/core/src/main/resources"]

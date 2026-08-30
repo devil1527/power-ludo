@@ -1,0 +1,270 @@
+[
+  {
+    "name": "Teleport",
+    "category": "MOVEMENT",
+    "timing_window": "instead_of_move",
+    "target_rules": {
+      "target_type": "OWN_PIECE",
+      "filter": {
+        "operator": "AND",
+        "conditions": [
+          { "type": "PIECE_ON_LOCATION", "location": "SHARED_PATH" },
+          { "type": "PIECE_NOT_ON_LOCATION", "location": "HOME_LANE" }
+        ]
+      }
+    },
+    "eligibility_rules": {
+      "operator": "AND",
+      "conditions": [
+        { "type": "PLAYER_HAS_PIECE", "location": "SHARED_PATH", "exclude": "HOME_LANE" },
+        { "type": "NOT_LAST_REMAINING_PIECE", "location": "SHARED_PATH" }
+      ]
+    },
+    "effect": {
+      "actions": [
+        {
+          "type": "MOVE_TO",
+          "target": "SELF",
+          "destination": "ANY_UNOCCUPIED_SAFE_CELL",
+          "constraints": { "exclude_home_lane": true }
+        }
+      ]
+    },
+    "duration": 0,
+    "usage_limit": 1,
+    "reveal_behavior": {
+      "show_name": true,
+      "show_icon": true,
+      "animation_duration_seconds": 3.0
+    }
+  },
+  {
+    "name": "Shield",
+    "category": "DEFENSE",
+    "timing_window": "before_roll",
+    "target_rules": {
+      "target_type": "OWN_PIECE",
+      "filter": {
+        "type": "PIECE_NOT_ON_LOCATION",
+        "location": "FINAL_HOME"
+      }
+    },
+    "eligibility_rules": {
+      "type": "PIECE_NOT_ON_LOCATION",
+      "location": "FINAL_HOME"
+    },
+    "effect": {
+      "actions": [
+        {
+          "type": "PROTECT",
+          "target": "SELF",
+          "shield": true,
+          "duration": 2
+        }
+      ]
+    },
+    "duration": 2,
+    "usage_limit": 1,
+    "reveal_behavior": {
+      "show_name": true,
+      "show_icon": true,
+      "animation_duration_seconds": 3.0
+    }
+  },
+  {
+    "name": "Magnet",
+    "category": "ATTACK",
+    "timing_window": "after_roll",
+    "target_rules": {
+      "target_type": "OWN_PIECE",
+      "filter": {
+        "type": "PIECE_ON_LOCATION",
+        "location": "SHARED_PATH"
+      }
+    },
+    "eligibility_rules": {
+      "type": "OPPONENT_HAS_PIECE",
+      "location": "SHARED_PATH"
+    },
+    "effect": {
+      "actions": [
+        {
+          "type": "PULL",
+          "target": "OPPONENT",
+          "cells": 3
+        }
+      ]
+    },
+    "duration": 0,
+    "usage_limit": 1,
+    "reveal_behavior": {
+      "show_name": true,
+      "show_icon": true,
+      "animation_duration_seconds": 3.0
+    }
+  },
+  {
+    "name": "Double_Move",
+    "category": "MOVEMENT",
+    "timing_window": "after_roll",
+    "target_rules": {
+      "target_type": "OWN_PIECE",
+      "filter": {
+        "type": "PIECE_ON_LOCATION",
+        "location": "SHARED_PATH"
+      }
+    },
+    "eligibility_rules": {
+      "type": "PLAYER_HAS_PIECE",
+      "location": "SHARED_PATH"
+    },
+    "effect": {
+      "actions": [
+        {
+          "type": "MOVE_TO",
+          "target": "SELF",
+          "destination": "FORWARD_BY_DICE"
+        }
+      ]
+    },
+    "duration": 0,
+    "usage_limit": 1,
+    "reveal_behavior": {
+      "show_name": true,
+      "show_icon": true,
+      "animation_duration_seconds": 3.0
+    }
+  },
+  {
+    "name": "Blast",
+    "category": "ATTACK",
+    "timing_window": "after_roll",
+    "target_rules": {
+      "target_type": "OPPONENT_PIECE",
+      "filter": {
+        "operator": "AND",
+        "conditions": [
+          { "type": "PIECE_ON_LOCATION", "location": "SHARED_PATH" },
+          { "type": "PIECE_NOT_ON_LOCATION", "location": "HOME_LANE" }
+        ]
+      }
+    },
+    "eligibility_rules": {
+      "type": "OPPONENT_HAS_PIECE",
+      "location": "SHARED_PATH",
+      "exclude": "HOME_LANE"
+    },
+    "effect": {
+      "actions": [
+        {
+          "type": "SEND_HOME",
+          "target": "OPPONENT"
+        }
+      ]
+    },
+    "duration": 0,
+    "usage_limit": 1,
+    "reveal_behavior": {
+      "show_name": true,
+      "show_icon": true,
+      "animation_duration_seconds": 3.0
+    }
+  },
+  {
+    "name": "Ghost",
+    "category": "DEFENSE",
+    "timing_window": "before_roll",
+    "target_rules": {
+      "target_type": "OWN_PIECE",
+      "filter": {
+        "operator": "AND",
+        "conditions": [
+          { "type": "PIECE_ON_LOCATION", "location": "SHARED_PATH" },
+          { "type": "PIECE_NOT_ON_LOCATION", "location": "FINAL_HOME" }
+        ]
+      }
+    },
+    "eligibility_rules": {
+      "operator": "AND",
+      "conditions": [
+        { "type": "PLAYER_HAS_PIECE", "location": "SHARED_PATH" },
+        { "type": "PIECE_NOT_ON_LOCATION", "location": "FINAL_HOME" }
+      ]
+    },
+    "effect": {
+      "actions": [
+        {
+          "type": "PROTECT",
+          "target": "SELF",
+          "ghost": true,
+          "duration": 3
+        }
+      ]
+    },
+    "duration": 3,
+    "usage_limit": 1,
+    "reveal_behavior": {
+      "show_name": true,
+      "show_icon": true,
+      "animation_duration_seconds": 3.0
+    }
+  },
+  {
+    "name": "Dice_Swap",
+    "category": "UTILITY",
+    "timing_window": "after_roll",
+    "target_rules": {
+      "target_type": "NONE"
+    },
+    "eligibility_rules": {
+      "type": "DICE_ROLLED"
+    },
+    "effect": {
+      "actions": [
+        {
+          "type": "REROLL",
+          "target": "NONE"
+        }
+      ]
+    },
+    "duration": 0,
+    "usage_limit": 1,
+    "reveal_behavior": {
+      "show_name": true,
+      "show_icon": true,
+      "animation_duration_seconds": 3.0
+    }
+  },
+  {
+    "name": "Reverse",
+    "category": "CONTROL",
+    "timing_window": "instead_of_move",
+    "target_rules": {
+      "target_type": "OPPONENT_PIECE",
+      "filter": {
+        "type": "PIECE_ON_LOCATION",
+        "location": "SHARED_PATH"
+      }
+    },
+    "eligibility_rules": {
+      "type": "PROXIMITY",
+      "withinCells": 5
+    },
+    "effect": {
+      "actions": [
+        {
+          "type": "PUSH_BACK",
+          "target": "OPPONENT",
+          "cells": 5
+        }
+      ]
+    },
+    "duration": 0,
+    "usage_limit": 1,
+    "reveal_behavior": {
+      "show_name": true,
+      "show_icon": true,
+      "animation_duration_seconds": 3.0
+    }
+  }
+]

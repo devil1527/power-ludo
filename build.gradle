@@ -1,0 +1,44 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        google()
+        maven { url 'https://oss.sonatype.org/content/repositories/snapshots/' }
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.2.2'
+    }
+}
+
+allprojects {
+    repositories {
+        mavenCentral()
+        google()
+        maven { url 'https://oss.sonatype.org/content/repositories/snapshots/' }
+        maven { url 'https://jitpack.io' }
+    }
+
+    ext {
+        gdxVersion = '1.12.1'
+        junitVersion = '5.10.2'
+        jqwikVersion = '1.8.5'
+        mockitoVersion = '5.11.0'
+    }
+}
+
+subprojects {
+    // Apply java-library only to non-Android modules
+    afterEvaluate {
+        if (!project.plugins.hasPlugin('com.android.application')) {
+            apply plugin: 'java-library'
+
+            java {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+}
