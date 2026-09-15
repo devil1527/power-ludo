@@ -32,14 +32,16 @@ public class BoardRenderer {
     // Center of the board
     private Vector2 boardCenter;
 
-    // Colors — darker/richer overall
-    private static final Color WOOD_DARK = new Color(0.32f, 0.20f, 0.08f, 1f);
-    private static final Color WOOD_MED = new Color(0.40f, 0.26f, 0.12f, 1f);
-    private static final Color WOOD_LIGHT = new Color(0.50f, 0.34f, 0.18f, 1f);
-    private static final Color CREAM = new Color(0.92f, 0.87f, 0.78f, 1f);
-    private static final Color GOLD_ACCENT = new Color(0.85f, 0.70f, 0.25f, 1f);
-    private static final Color SHADOW_COLOR = new Color(0f, 0f, 0f, 0.18f);
-    private static final Color CELL_BORDER = new Color(0.35f, 0.22f, 0.08f, 0.5f);
+    // Colors — dark indigo/slate premium theme
+    private static final Color BOARD_DARK  = new Color(0.08f, 0.06f, 0.18f, 1f);
+    private static final Color BOARD_MED   = new Color(0.11f, 0.09f, 0.22f, 1f);
+    private static final Color BOARD_LIGHT = new Color(0.15f, 0.12f, 0.28f, 1f);
+    private static final Color CREAM       = new Color(0.14f, 0.12f, 0.26f, 1f);
+    private static final Color GOLD_ACCENT = new Color(1.00f, 0.84f, 0.22f, 1f);
+    private static final Color SHADOW_COLOR= new Color(0f, 0f, 0f, 0.28f);
+    private static final Color CELL_BORDER = new Color(0.30f, 0.28f, 0.45f, 0.50f);
+    private static final Color CELL_NORMAL = new Color(0.18f, 0.16f, 0.32f, 1f);
+    private static final Color CELL_SAFE   = new Color(0.22f, 0.20f, 0.42f, 1f);
 
     public BoardRenderer() {
         // Default 800x800 layout
@@ -50,7 +52,7 @@ public class BoardRenderer {
      * Recalculates all positions based on screen dimensions.
      */
     public void recalculateLayout(int screenWidth, int screenHeight) {
-        boardSize = Math.min(screenWidth, screenHeight) * 0.85f;
+        boardSize = Math.min(screenWidth, screenHeight) * 0.78f;
         cellSize = boardSize / GRID_CELLS;
         boardX = (screenWidth - boardSize) / 2f;
         boardY = (screenHeight - boardSize) / 2f;
@@ -131,16 +133,14 @@ public class BoardRenderer {
 
     private void drawWoodBackground(ShapeRenderer shapeRenderer) {
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        // Base wood color
-        shapeRenderer.setColor(WOOD_MED);
-        shapeRenderer.rect(0, 0, boardX + boardSize + boardX, boardY + boardSize + boardY);
-
-        // Wood grain stripes
-        for (int i = 0; i < 40; i++) {
-            float stripeY = i * 20f;
-            Color stripeColor = (i % 2 == 0) ? WOOD_DARK : WOOD_LIGHT;
-            shapeRenderer.setColor(new Color(stripeColor.r, stripeColor.g, stripeColor.b, 0.15f));
-            shapeRenderer.rect(0, stripeY, boardX * 2 + boardSize, 10f);
+        // Base dark indigo background
+        shapeRenderer.setColor(BOARD_MED);
+        shapeRenderer.rect(0, 0, boardX * 2 + boardSize, boardY * 2 + boardSize);
+        // Subtle shimmer stripes
+        for (int i = 0; i < 30; i++) {
+            float stripeY = i * 28f;
+            shapeRenderer.setColor(new Color(0.18f, 0.15f, 0.35f, 0.20f));
+            shapeRenderer.rect(0, stripeY, boardX * 2 + boardSize, 14f);
         }
         shapeRenderer.end();
     }
@@ -149,19 +149,19 @@ public class BoardRenderer {
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
 
         // Shadow behind board
-        shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.3f));
-        drawRoundedRect(shapeRenderer, boardX + 4, boardY - 4, boardSize, boardSize, 8);
+        shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.45f));
+        drawRoundedRect(shapeRenderer, boardX + 5, boardY - 5, boardSize, boardSize, 10);
 
-        // Board base (cream colored)
+        // Board base (dark slate)
         shapeRenderer.setColor(CREAM);
-        drawRoundedRect(shapeRenderer, boardX, boardY, boardSize, boardSize, 8);
+        drawRoundedRect(shapeRenderer, boardX, boardY, boardSize, boardSize, 10);
 
         // Gold border accent
         shapeRenderer.end();
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         shapeRenderer.setColor(GOLD_ACCENT);
         shapeRenderer.rect(boardX + 2, boardY + 2, boardSize - 4, boardSize - 4);
-        shapeRenderer.rect(boardX + 4, boardY + 4, boardSize - 8, boardSize - 8);
+        shapeRenderer.rect(boardX + 5, boardY + 5, boardSize - 10, boardSize - 10);
         shapeRenderer.end();
     }
 
@@ -550,16 +550,14 @@ public class BoardRenderer {
     // ========== Color Helpers ==========
 
     private Color getCellColor(int cellIndex) {
-        if (cellIndex == GameConfig.RED_ENTRY) return getPlayerColorLight(PlayerColor.RED);
-        if (cellIndex == GameConfig.BLUE_ENTRY) return getPlayerColorLight(PlayerColor.BLUE);
-        if (cellIndex == GameConfig.GREEN_ENTRY) return getPlayerColorLight(PlayerColor.GREEN);
+        if (cellIndex == GameConfig.RED_ENTRY)    return getPlayerColorLight(PlayerColor.RED);
+        if (cellIndex == GameConfig.BLUE_ENTRY)   return getPlayerColorLight(PlayerColor.BLUE);
+        if (cellIndex == GameConfig.GREEN_ENTRY)  return getPlayerColorLight(PlayerColor.GREEN);
         if (cellIndex == GameConfig.YELLOW_ENTRY) return getPlayerColorLight(PlayerColor.YELLOW);
-
         if (GameConfig.SAFE_CELL_INDICES.contains(cellIndex)) {
-            return new Color(1f, 0.98f, 0.85f, 1f);
+            return CELL_SAFE;
         }
-
-        return new Color(0.95f, 0.92f, 0.86f, 1f);
+        return CELL_NORMAL;
     }
 
     /**

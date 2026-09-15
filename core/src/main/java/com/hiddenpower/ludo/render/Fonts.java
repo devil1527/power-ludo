@@ -15,6 +15,10 @@ public final class Fonts {
 
     private static final String FONT_PATH = "fonts/main.ttf";
 
+    /** Extended character set: ASCII + common Unicode symbols used in UI text. */
+    private static final String CHARS =
+        FreeTypeFontGenerator.DEFAULT_CHARS + "\u2014\u2013\u2190\u2192\u2191\u2193\u2022\u00b7\u2605\u2606\u2713\u2717\u00ab\u00bb\u2018\u2019\u201c\u201d";
+
     private Fonts() { }
 
     /**
@@ -26,6 +30,7 @@ public final class Fonts {
             FreeTypeFontGenerator gen = new FreeTypeFontGenerator(Gdx.files.internal(FONT_PATH));
             FreeTypeFontParameter param = new FreeTypeFontParameter();
             param.size = sizePx;
+            param.characters = CHARS;
             param.color = color != null ? color : Color.WHITE;
             param.minFilter = com.badlogic.gdx.graphics.Texture.TextureFilter.Linear;
             param.magFilter = com.badlogic.gdx.graphics.Texture.TextureFilter.Linear;

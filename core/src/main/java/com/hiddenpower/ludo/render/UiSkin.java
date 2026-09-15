@@ -1,73 +1,137 @@
 package com.hiddenpower.ludo.render;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.NinePatch;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-
-import java.util.HashMap;
-import java.util.Map;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 
 /**
- * Loads Kenney CC0 button/panel textures and draws them as scalable nine-patches,
- * so menus use real game-style graphics instead of flat rectangles.
- * <p>Textures load lazily (needs a GL context). Colors: blue, green, red, yellow, grey.</p>
+ * Pure ShapeRenderer-based UI skin — no external texture files needed.
+ * Draws premium dark-themed buttons and panels with rounded rect approximations,
+ * gold borders, and colour variants for different states.
+ *
+ * <p>Colors: yellow (gold/primary), blue, green, red, grey (disabled).</p>
  */
 public final class UiSkin {
 
-    private static final Map<String, Texture> textures = new HashMap<>();
-    private static final Map<String, NinePatch> patches = new HashMap<>();
-    private static boolean loaded = false;
-
     private UiSkin() { }
 
-    /** Lazily loads the button/panel textures and builds nine-patches. */
-    private static void ensureLoaded() {
-        if (loaded) return;
-        String[] colors = { "blue", "green", "red", "yellow", "grey" };
-        for (String c : colors) {
-            loadPatch(c + "_button", "assets/ui/" + c + "_button00.png", 8, 8, 8, 12);
-            loadPatch(c + "_panel", "assets/ui/" + c + "_panel.png", 12, 12, 12, 12);
-        }
-        loaded = true;
+    // ──────────── Button ────────────
+
+    /**
+     * Draws a premium styled button using a ShapeRenderer.
+     * The ShapeRenderer must NOT be between begin/end when this is called.
+     */
+    public static void drawButtonSR(ShapeRenderer sr, String color, float x, float y, float w, float h) {
+        float r = 10f;
+        sr.begin(ShapeRenderer.ShapeType.Filled);
+
+        // Shadow
+        sr.setColor(new Color(0f, 0f, 0f, 0.35f));
+        drawRR(sr, x + 3, y - 3, w, h, r);
+
+        // Border
+        sr.setColor(borderColor(color));
+        drawRR(sr, x - 2, y - 2, w + 4, h + 4, r + 2);
+
+        // Body
+        sr.setColor(bodyColor(color));
+        drawRR(sr, x, y, w, h, r);
+
+        // Top shine
+        sr.setColor(new Color(1f, 1f, 1f, 0.12f));
+        drawRR(sr, x + 3, y + h * 0.55f, w - 6, h * 0.38f, r - 2);
+
+        sr.end();
     }
 
-    private static void loadPatch(String key, String path, int l, int r, int t, int b) {
-        try {
-            Texture tex = new Texture(Gdx.files.internal(path));
-            tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-            textures.put(key, tex);
-            patches.put(key, new NinePatch(tex, l, r, t, b));
-        } catch (Exception e) {
-            Gdx.app.error("UiSkin", "Failed to load " + path + ": " + e.getMessage());
-        }
+    /**
+     * Draws a panel (non-interactive container) using ShapeRenderer.
+     */
+    public static void drawPanelSR(ShapeRenderer sr, String color, float x, float y, float w, float h) {
+        float r = 12f;
+        sr.begin(ShapeRenderer.ShapeType.Filled);
+
+        // Shadow
+        sr.setColor(new Color(0f, 0f, 0f, 0.30f));
+        drawRR(sr, x + 4, y - 4, w, h, r);
+
+        // Border glow
+        sr.setColor(borderColor(color));
+        drawRR(sr, x - 2, y - 2, w + 4, h + 4, r + 2);
+
+        // Body
+        sr.setColor(panelBodyColor(color));
+        drawRR(sr, x, y, w, h, r);
+
+        // Shine stripe
+        sr.setColor(new Color(1f, 1f, 1f, 0.06f));
+        drawRR(sr, x + 4, y + h * 0.65f, w - 8, h * 0.28f, r - 3);
+
+        sr.end();
     }
 
-    /** Draws a button of the given color. Falls back silently if the texture is missing. */
+    // ──────────── Legacy SpriteBatch stubs (no-ops — graceful fallback) ────────────
+
+    /** Legacy stub. Screens should use {@link #drawButtonSR} with a ShapeRenderer. */
     public static void drawButton(SpriteBatch batch, String color, float x, float y, float w, float h) {
-        ensureLoaded();
-        NinePatch np = patches.get(color + "_button");
-        if (np != null) np.draw(batch, x, y, w, h);
+        // no-op: texture-based path removed; use drawButtonSR
     }
 
-    /** Draws a panel of the given color. */
+    /** Legacy stub. */
     public static void drawPanel(SpriteBatch batch, String color, float x, float y, float w, float h) {
-        ensureLoaded();
-        NinePatch np = patches.get(color + "_panel");
-        if (np != null) np.draw(batch, x, y, w, h);
+        // no-op
     }
 
-    /** Returns true if a texture set is available (assets loaded successfully). */
-    public static boolean isAvailable() {
-        ensureLoaded();
-        return patches.containsKey("blue_button");
+    /** Always true — no textures needed. */
+    public static boolean isAvailable() { return true; }
+
+    /** No-op. */
+    public static void dispose() { }
+
+    // ──────────── Colour helpers ────────────
+
+    private static Color bodyColor(String color) {
+        switch (color) {
+            case "yellow": return new Color(0.85f, 0.65f, 0.10f, 1f);
+            case "blue":   return new Color(0.18f, 0.32f, 0.75f, 1f);
+            case "green":  return new Color(0.15f, 0.58f, 0.22f, 1f);
+            case "red":    return new Color(0.72f, 0.12f, 0.12f, 1f);
+            default:       return new Color(0.28f, 0.26f, 0.30f, 1f);
+        }
     }
 
-    /** Disposes all loaded textures. */
-    public static void dispose() {
-        for (Texture t : textures.values()) t.dispose();
-        textures.clear();
-        patches.clear();
-        loaded = false;
+    private static Color panelBodyColor(String color) {
+        switch (color) {
+            case "yellow": return new Color(0.22f, 0.17f, 0.05f, 0.92f);
+            case "blue":   return new Color(0.08f, 0.10f, 0.22f, 0.92f);
+            case "green":  return new Color(0.06f, 0.18f, 0.08f, 0.92f);
+            case "red":    return new Color(0.22f, 0.06f, 0.06f, 0.92f);
+            default:       return new Color(0.14f, 0.13f, 0.15f, 0.92f);
+        }
+    }
+
+    private static Color borderColor(String color) {
+        switch (color) {
+            case "yellow": return new Color(1.00f, 0.85f, 0.30f, 1f);
+            case "blue":   return new Color(0.40f, 0.55f, 1.00f, 1f);
+            case "green":  return new Color(0.30f, 0.90f, 0.40f, 1f);
+            case "red":    return new Color(1.00f, 0.30f, 0.30f, 1f);
+            default:       return new Color(0.50f, 0.48f, 0.52f, 1f);
+        }
+    }
+
+    /**
+     * Draws a filled rounded rectangle.
+     * Assumes the ShapeRenderer is already in Filled mode and begin() was called.
+     */
+    public static void drawRR(ShapeRenderer sr, float x, float y, float w, float h, float r) {
+        if (r <= 0) { sr.rect(x, y, w, h); return; }
+        r = Math.min(r, Math.min(w / 2f, h / 2f));
+        sr.rect(x + r, y, w - 2 * r, h);
+        sr.rect(x, y + r, w, h - 2 * r);
+        sr.circle(x + r,     y + r,     r);
+        sr.circle(x + w - r, y + r,     r);
+        sr.circle(x + r,     y + h - r, r);
+        sr.circle(x + w - r, y + h - r, r);
     }
 }

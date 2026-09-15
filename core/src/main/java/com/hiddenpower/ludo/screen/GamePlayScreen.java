@@ -5,6 +5,7 @@ import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
@@ -57,6 +58,9 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     private SpriteBatch spriteBatch;
     private BitmapFont font;
     private BitmapFont smallFont;
+    private BitmapFont topBarFont;
+    private BitmapFont menuBtnFont;
+    private GlyphLayout glyphLayout;
 
     // Renderers
     private BoardRenderer boardRenderer;
@@ -85,6 +89,12 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     private int screenWidth = 800;
     private int screenHeight = 800;
 
+    // Animation timer
+    private float stateTime = 0f;
+
+    // Menu/pause button
+    private float menuBtnX, menuBtnY, menuBtnW = 70f, menuBtnH = 32f;
+
     // Debug: toggle cell number overlay (helps verify movement counts)
     private static final boolean showCellNumbers = false;
 
@@ -105,8 +115,11 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch = new SpriteBatch();
-        font = com.hiddenpower.ludo.render.Fonts.generate(24, com.badlogic.gdx.graphics.Color.WHITE, true);
+        font      = com.hiddenpower.ludo.render.Fonts.generate(24, com.badlogic.gdx.graphics.Color.WHITE, true);
         smallFont = com.hiddenpower.ludo.render.Fonts.generate(18, com.badlogic.gdx.graphics.Color.WHITE, false);
+        topBarFont  = com.hiddenpower.ludo.render.Fonts.generate(20, new Color(1f, 0.88f, 0.28f, 1f), true);
+        menuBtnFont = com.hiddenpower.ludo.render.Fonts.generate(14, new Color(0.90f, 0.86f, 0.95f, 1f), false);
+        glyphLayout = new GlyphLayout();
 
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
@@ -116,6 +129,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         boardRenderer.recalculateLayout(screenWidth, screenHeight);
 
         diceRenderer = new DiceRenderer();
+        diceRenderer.setScreenSize(screenWidth, screenHeight);
         float[] boardRect = boardRenderer.getBoardRect();
         diceRenderer.setBoardRect(boardRect[0], boardRect[1], boardRect[2]);
 
@@ -135,7 +149,12 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         powerEngine.registerWithEventBus(eventBus);
 
         // Start a 4-player game
-        if (providedState != null) { gameState = providedState; } else { gameState = gameEngine.initializeSession(4); }
+        // Use the provided GameState (with correct player count from setup) or default to 4 players
+        if (providedState != null) {
+            gameState = providedState;
+        } else {
+            gameState = gameEngine.initializeSession(4);
+        }
         inputHandler.setGameState(gameState);
 
         // Begin first turn
@@ -149,11 +168,12 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
     @Override
     public void render(float delta) {
+        stateTime += delta;
         // Update
         update(delta);
 
-        // Clear screen with darker warm brown
-        Gdx.gl.glClearColor(0.35f, 0.22f, 0.10f, 1f);
+        // Clear screen — deep indigo
+        Gdx.gl.glClearColor(0.05f, 0.04f, 0.12f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
         // Enable blending for transparency
@@ -172,7 +192,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         // Render player info panels
         drawPlayerPanels();
 
-        // Render status bar
+        // Render top status bar
         drawStatusBar();
 
         // Render UI text overlays
@@ -382,110 +402,138 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     // ========== UI Rendering ==========
 
     /**
-     * Draws player info panels in the four corners.
+     * Draws player info panels — premium dark corner panels with colour dot,
+     * power availability indicators, and a glowing ring for the active player.
      */
     private void drawPlayerPanels() {
-        float[] boardRect = boardRenderer.getBoardRect();
-        float bx = boardRect[0];
-        float by = boardRect[1];
-        float bs = boardRect[2];
-        float panelW = 70f;
-        float panelH = 50f;
-        float margin = 8f;
+        float panelW = 88f;
+        float panelH = 58f;
+        float margin = 12f;
+        float r = 10f;
 
         PlayerColor activeColor = gameState.getActivePlayer().getColor();
+        com.badlogic.gdx.math.MathUtils mathUtils = null; // just for ref
+        float pulse = 0.40f + 0.28f * com.badlogic.gdx.math.MathUtils.sin(stateTime * 3.5f);
 
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        for (Player player : gameState.getPlayers()) {
+            PlayerColor color = player.getColor();
+            boolean isActive = (color == activeColor);
+            boolean isEliminated = player.isEliminated();
 
-        for (PlayerColor color : PlayerColor.values()) {
             float px, py;
+            // Bottom UI occupies y=0..78 (status strip 36 + power HUD buttons 44).
+            // Top UI occupies y=screenHeight-48..screenHeight (top status bar).
+            // Place panels just outside those zones with a small extra margin.
+            float bottomPanelY = 82f;                              // above power HUD row
+            float topPanelY    = screenHeight - panelH - 52f;     // below top status bar
             switch (color) {
-                case RED:
-                    px = bx + margin;
-                    py = by + margin + 90f; // Above dice area
-                    break;
-                case YELLOW:
-                    px = bx + bs - panelW - margin;
-                    py = by + margin + 90f;
-                    break;
-                case GREEN:
-                    px = bx + bs - panelW - margin;
-                    py = by + bs - panelH - margin - 90f;
-                    break;
-                case BLUE:
-                    px = bx + margin;
-                    py = by + bs - panelH - margin - 90f;
-                    break;
-                default:
-                    continue;
+                case RED:    px = margin;                         py = bottomPanelY; break;
+                case YELLOW: px = screenWidth - panelW - margin; py = bottomPanelY; break;
+                case GREEN:  px = screenWidth - panelW - margin; py = topPanelY;    break;
+                case BLUE:   px = margin;                         py = topPanelY;    break;
+                default: continue;
             }
 
-            // Panel background
-            if (color == activeColor) {
-                // Glowing border for active player
-                shapeRenderer.setColor(new Color(1f, 0.9f, 0.3f, 0.6f));
-                shapeRenderer.rect(px - 3, py - 3, panelW + 6, panelH + 6);
+            Color pc = BoardRenderer.getPlayerColor(color);
+
+            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+
+            if (isActive) {
+                // Pulsing glow ring
+                shapeRenderer.setColor(new Color(pc.r, pc.g, pc.b, pulse));
+                com.hiddenpower.ludo.render.UiSkin.drawRR(shapeRenderer, px - 6, py - 6, panelW + 12, panelH + 12, r + 4);
             }
 
-            shapeRenderer.setColor(new Color(0.2f, 0.15f, 0.1f, 0.7f));
-            shapeRenderer.rect(px, py, panelW, panelH);
+            // Panel body
+            float alpha = isEliminated ? 0.35f : 0.92f;
+            shapeRenderer.setColor(new Color(0.08f, 0.06f, 0.18f, alpha));
+            com.hiddenpower.ludo.render.UiSkin.drawRR(shapeRenderer, px, py, panelW, panelH, r);
 
-            // Player color dot
-            shapeRenderer.setColor(BoardRenderer.getPlayerColor(color));
-            shapeRenderer.circle(px + 15, py + panelH / 2f, 10);
+            // Colour accent bar on top
+            shapeRenderer.setColor(new Color(pc.r, pc.g, pc.b, isEliminated ? 0.3f : 0.9f));
+            com.hiddenpower.ludo.render.UiSkin.drawRR(shapeRenderer, px, py + panelH - 6f, panelW, 6f, r);
 
-            // Small animal icon next to it
-            shapeRenderer.setColor(new Color(1f, 1f, 1f, 0.6f));
-            shapeRenderer.circle(px + 40, py + panelH / 2f, 6);
+            // Colour dot
+            shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.4f));
+            shapeRenderer.circle(px + 18f, py + panelH / 2f - 4f, 13f);
+            shapeRenderer.setColor(isEliminated ? new Color(pc.r, pc.g, pc.b, 0.3f) : pc);
+            shapeRenderer.circle(px + 18f, py + panelH / 2f - 4f, 11f);
+
+            // Power status dots (2 powers)
+            com.hiddenpower.ludo.power.PowerInstance[] powers = player.getPowers();
+            for (int pi = 0; pi < 2; pi++) {
+                float dotX = px + panelW - 22f + pi * 14f;
+                float dotY = py + 14f;
+                boolean hasPower = powers != null && pi < powers.length && powers[pi] != null;
+                boolean consumed = hasPower && powers[pi].isRevealed();
+                shapeRenderer.setColor(hasPower && !consumed
+                    ? new Color(0.30f, 0.90f, 0.40f, 0.90f)
+                    : new Color(0.40f, 0.36f, 0.45f, 0.60f));
+                shapeRenderer.circle(dotX, dotY, 5f);
+            }
+
+            shapeRenderer.end();
+
+            // Text
+            spriteBatch.begin();
+            String name = colorName(color);
+            smallFont.setColor(isEliminated
+                ? new Color(0.45f, 0.42f, 0.55f, 0.7f)
+                : new Color(isActive ? 1f : 0.82f, isActive ? 0.95f : 0.88f, isActive ? 0.60f : 0.96f, 1f));
+            smallFont.draw(spriteBatch, isEliminated ? name + " OUT" : name,
+                    px + 34f, py + panelH - 12f);
+            spriteBatch.end();
         }
+    }
 
-        shapeRenderer.end();
-
-        // Draw "Your Turn!" text near the active player panel
-        spriteBatch.begin();
-        float[] boardR = boardRenderer.getBoardRect();
-        float tbx = boardR[0];
-        float tby = boardR[1];
-        float tbs = boardR[2];
-
-        smallFont.setColor(new Color(1f, 0.95f, 0.4f, 1f));
-        switch (activeColor) {
-            case RED:
-                smallFont.draw(spriteBatch, "Your Turn!", tbx + 8, tby + 155);
-                break;
-            case YELLOW:
-                smallFont.draw(spriteBatch, "Your Turn!", tbx + tbs - 72, tby + 155);
-                break;
-            case GREEN:
-                smallFont.draw(spriteBatch, "Your Turn!", tbx + tbs - 72, tby + tbs - 140);
-                break;
-            case BLUE:
-                smallFont.draw(spriteBatch, "Your Turn!", tbx + 8, tby + tbs - 140);
-                break;
+    private String colorName(PlayerColor c) {
+        switch (c) {
+            case RED: return "Red"; case BLUE: return "Blue";
+            case GREEN: return "Green"; case YELLOW: return "Yellow";
+            default: return "???";
         }
-        spriteBatch.end();
     }
 
     /**
-     * Draws a status bar at the bottom of the screen with game messages.
+     * Draws a premium top status bar showing current player and status message.
      */
     private void drawStatusBar() {
+        // Top bar background
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        shapeRenderer.setColor(new Color(0.07f, 0.05f, 0.15f, 0.92f));
+        shapeRenderer.rect(0, screenHeight - 48f, screenWidth, 48f);
+        // Active player colour accent line
+        Color ac = BoardRenderer.getPlayerColor(gameState.getActivePlayer().getColor());
+        shapeRenderer.setColor(new Color(ac.r, ac.g, ac.b, 0.85f));
+        shapeRenderer.rect(0, screenHeight - 50f, screenWidth, 3f);
 
-        // Dark bar at bottom
-        shapeRenderer.setColor(new Color(0.15f, 0.1f, 0.05f, 0.85f));
-        shapeRenderer.rect(0, 0, screenWidth, 35f);
+        // Bottom status strip
+        shapeRenderer.setColor(new Color(0.07f, 0.05f, 0.15f, 0.88f));
+        shapeRenderer.rect(0, 0, screenWidth, 36f);
+        shapeRenderer.setColor(new Color(1f, 0.82f, 0.20f, 0.5f));
+        shapeRenderer.rect(0, 35f, screenWidth, 2f);
 
-        // Gold accent line
-        shapeRenderer.setColor(new Color(0.85f, 0.70f, 0.25f, 0.7f));
-        shapeRenderer.rect(0, 34f, screenWidth, 2f);
-
+        // Menu button
+        menuBtnX = screenWidth - menuBtnW - 8f;
+        menuBtnY = screenHeight - menuBtnH - 8f;
+        shapeRenderer.setColor(new Color(0.18f, 0.15f, 0.30f, 0.90f));
+        com.hiddenpower.ludo.render.UiSkin.drawRR(shapeRenderer, menuBtnX, menuBtnY, menuBtnW, menuBtnH, 6f);
+        shapeRenderer.setColor(new Color(0.60f, 0.55f, 0.80f, 0.80f));
+        shapeRenderer.rect(menuBtnX + 2, menuBtnY + 2, menuBtnW - 4, 2f);
         shapeRenderer.end();
 
-        // Status text
+        // Text
         spriteBatch.begin();
-        smallFont.setColor(new Color(0.95f, 0.92f, 0.82f, 1f));
-        smallFont.draw(spriteBatch, statusMessage, 15, 24);
+        topBarFont.setColor(ac);
+        String activeLabel = colorName(gameState.getActivePlayer().getColor()) + "'s Turn";
+        topBarFont.draw(spriteBatch, activeLabel, 12f, screenHeight - 16f);
+
+        smallFont.setColor(new Color(0.88f, 0.86f, 0.96f, 0.9f));
+        smallFont.draw(spriteBatch, statusMessage, 12f, 24f);
+
+        menuBtnFont.setColor(new Color(0.80f, 0.78f, 0.92f, 1f));
+        glyphLayout.setText(menuBtnFont, "MENU");
+        menuBtnFont.draw(spriteBatch, "MENU", menuBtnX + (menuBtnW - glyphLayout.width) / 2f, menuBtnY + menuBtnH / 2f + glyphLayout.height / 2f);
         spriteBatch.end();
     }
 
@@ -497,17 +545,18 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         Color playerTextColor = BoardRenderer.getPlayerColor(activePlayer.getColor());
         font.setColor(playerTextColor);
         String playerText = getAnimalName(activePlayer.getColor()) + " (" + activePlayer.getColor().name() + ")";
-        font.draw(spriteBatch, playerText, screenWidth / 2f - 60, screenHeight - 10);
+        glyphLayout.setText(font, playerText);
+        font.draw(spriteBatch, playerText, (screenWidth - glyphLayout.width) / 2f, screenHeight - 10);
 
         // Instructions based on state
         TurnState turn = gameState.getCurrentTurn();
         smallFont.setColor(new Color(1f, 1f, 0.9f, 0.9f));
         switch (uiState) {
             case WAITING_FOR_ROLL:
-                smallFont.draw(spriteBatch, "Tap dice to roll", screenWidth / 2f - 45, 55);
+                smallFont.draw(spriteBatch, "Tap dice to roll", screenWidth / 2f - 45, 100);
                 break;
             case WAITING_FOR_PIECE_SELECTION:
-                smallFont.draw(spriteBatch, "Select a piece", screenWidth / 2f - 40, 55);
+                smallFont.draw(spriteBatch, "Select a piece", screenWidth / 2f - 40, 100);
                 break;
             case GAME_OVER:
                 font.setColor(new Color(1f, 0.85f, 0.2f, 1f));
@@ -557,7 +606,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
     private void updateStatusMessage() {
         statusMessage = getAnimalName(gameState.getActivePlayer().getColor())
-                + " (" + getActivePlayerName() + ") â€” Tap dice to roll.";
+                + " (" + getActivePlayerName() + ") - Tap dice to roll.";
     }
 
     private String getActivePlayerName() {
@@ -567,7 +616,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     /**
      * Returns true if the player has pieces in the starting area AND the dice is 6.
      * Used to prevent auto-selection when the player might want to bring out a new piece
-     * (even if the entry is currently blocked â€” because the blocking piece could move first).
+     * (even if the entry is currently blocked - because the blocking piece could move first).
      */
     private boolean hasStartingAreaPiecesWithSix(Player player, int diceValue) {
         if (diceValue != 6) return false;
@@ -627,6 +676,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         inputHandler.setScreenHeight(height);
         boardRenderer.recalculateLayout(width, height);
         if (powerHud != null) powerHud.setScreenSize(width, height);
+        diceRenderer.setScreenSize(width, height);
         float[] boardRect = boardRenderer.getBoardRect();
         diceRenderer.setBoardRect(boardRect[0], boardRect[1], boardRect[2]);
         updateDiceForActivePlayer();
@@ -642,14 +692,17 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
 
     @Override
     public void hide() {
+        dispose();
     }
 
     @Override
     public void dispose() {
-        if (powerHud != null) powerHud.dispose();
-        if (shapeRenderer != null) shapeRenderer.dispose();
-        if (spriteBatch != null) spriteBatch.dispose();
-        if (font != null) font.dispose();
-        if (smallFont != null) smallFont.dispose();
+        if (powerHud     != null) powerHud.dispose();
+        if (shapeRenderer!= null) shapeRenderer.dispose();
+        if (spriteBatch  != null) spriteBatch.dispose();
+        if (font         != null) font.dispose();
+        if (smallFont    != null) smallFont.dispose();
+        if (topBarFont   != null) topBarFont.dispose();
+        if (menuBtnFont  != null) menuBtnFont.dispose();
     }
 }

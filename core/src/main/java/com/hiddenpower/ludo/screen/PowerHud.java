@@ -82,14 +82,22 @@ public class PowerHud {
     public boolean isSelectingTarget() { return state == HudState.SELECTING_TARGET; }
 
     private void layout() {
-        float w = Math.min(150f, screenWidth * 0.24f);
+        float diceW = 70f;  // must match DiceRenderer.DICE_SIZE
+        float w = Math.min(140f, (screenWidth - diceW - 48f) / 2f); // fit on each side of dice
         float h = 44f;
-        float gap = 12f;
-        float totalW = w * 2 + gap;
-        float x0 = (screenWidth - totalW) / 2f;
-        float y = 44f;
-        powerBtn[0][0] = x0; powerBtn[0][1] = y; powerBtn[0][2] = w; powerBtn[0][3] = h;
-        powerBtn[1][0] = x0 + w + gap; powerBtn[1][1] = y; powerBtn[1][2] = w; powerBtn[1][3] = h;
+        float diceCenter = screenWidth / 2f;
+        float gap = 8f;
+        float y = 34f; // same base as dice
+        // Left of dice
+        powerBtn[0][0] = diceCenter - diceW / 2f - gap - w;
+        powerBtn[0][1] = y;
+        powerBtn[0][2] = w;
+        powerBtn[0][3] = h;
+        // Right of dice
+        powerBtn[1][0] = diceCenter + diceW / 2f + gap;
+        powerBtn[1][1] = y;
+        powerBtn[1][2] = w;
+        powerBtn[1][3] = h;
     }
 
     public void update(float delta) {
@@ -266,18 +274,34 @@ public class PowerHud {
         sr.begin(ShapeRenderer.ShapeType.Filled);
         for (int i = 0; i < 2; i++) {
             float x = powerBtn[i][0], y = powerBtn[i][1], w = powerBtn[i][2], h = powerBtn[i][3];
+            // Shadow
             sr.setColor(new Color(0f, 0f, 0f, 0.3f));
-            sr.rect(x + 3, y - 3, w, h);
+            com.hiddenpower.ludo.render.UiSkin.drawRR(sr, x + 3, y - 3, w, h, 8f);
             PowerAvailability av = (powers[i] != null)
                     ? powerEngine.getAvailability(gameState, turn, active, powers[i]) : null;
             Color bg;
-            if (powers[i] == null) bg = new Color(0.25f, 0.20f, 0.14f, 0.9f);
-            else if (av == PowerAvailability.AVAILABLE) bg = new Color(0.20f, 0.55f, 0.25f, 1f);
-            else if (av == PowerAvailability.CONSUMED) bg = new Color(0.30f, 0.24f, 0.16f, 1f);
-            else if (av == PowerAvailability.PERMANENTLY_UNUSABLE) bg = new Color(0.40f, 0.14f, 0.14f, 1f);
-            else bg = new Color(0.42f, 0.34f, 0.16f, 1f);
+            Color accentColor;
+            if (powers[i] == null) {
+                bg = new Color(0.18f, 0.15f, 0.12f, 0.85f);
+                accentColor = new Color(0.40f, 0.36f, 0.30f, 0.6f);
+            } else if (av == PowerAvailability.AVAILABLE) {
+                bg = new Color(0.12f, 0.42f, 0.18f, 0.95f);
+                accentColor = new Color(0.30f, 0.90f, 0.40f, 0.85f);
+            } else if (av == PowerAvailability.CONSUMED) {
+                bg = new Color(0.22f, 0.18f, 0.12f, 0.85f);
+                accentColor = new Color(0.50f, 0.42f, 0.28f, 0.5f);
+            } else if (av == PowerAvailability.PERMANENTLY_UNUSABLE) {
+                bg = new Color(0.30f, 0.10f, 0.10f, 0.85f);
+                accentColor = new Color(0.70f, 0.20f, 0.20f, 0.5f);
+            } else {
+                bg = new Color(0.28f, 0.22f, 0.12f, 0.85f);
+                accentColor = new Color(0.65f, 0.52f, 0.20f, 0.5f);
+            }
             sr.setColor(bg);
-            sr.rect(x, y, w, h);
+            com.hiddenpower.ludo.render.UiSkin.drawRR(sr, x, y, w, h, 8f);
+            // Top accent line
+            sr.setColor(accentColor);
+            sr.rect(x + 8, y + h - 3, w - 16, 2f);
         }
         sr.end();
         batch.begin();
@@ -288,12 +312,13 @@ public class PowerHud {
             if (powers[i] == null) { label = "Power " + (i + 1); sub = "-"; }
             else {
                 PowerAvailability av = powerEngine.getAvailability(gameState, turn, active, powers[i]);
-                // Secrecy: show the real name only once revealed; otherwise a neutral label
-                label = powers[i].isRevealed() ? powers[i].getDefinition().getName() : ("Power " + (i + 1));
+                label = powers[i].isRevealed() ? powers[i].getDefinition().getName().replace("_", " ") : ("Power " + (i + 1));
+                // Truncate long names to prevent overflow
+                if (label.length() > 12) label = label.substring(0, 11) + ".";
                 sub = availLabel(av);
             }
             labelFont.setColor(new Color(0.98f, 0.96f, 0.90f, 1f));
-            labelFont.draw(batch, label, x + 8, y + h - 12);
+            labelFont.draw(batch, label, x + 8, y + h - 10);
             subFont.setColor(new Color(0.90f, 0.88f, 0.80f, 0.85f));
             subFont.draw(batch, sub, x + 8, y + 16);
         }
@@ -328,29 +353,87 @@ public class PowerHud {
     }
 
     private void renderReveal(ShapeRenderer sr, SpriteBatch batch, BitmapFont font, BitmapFont smallFont) {
+        // Full-screen dark overlay
         sr.begin(ShapeRenderer.ShapeType.Filled);
-        sr.setColor(new Color(0f, 0f, 0f, 0.72f));
+        sr.setColor(new Color(0f, 0f, 0f, 0.82f));
         sr.rect(0, 0, screenWidth, screenHeight);
-        float pw = Math.min(420f, screenWidth * 0.8f);
-        float ph = 150f;
+
+        // Radiating glow rings (animated)
+        float t = 1f - (revealTimer / revealDuration);
+        for (int ring = 0; ring < 4; ring++) {
+            float phase = (t + ring * 0.22f) % 1.0f;
+            float ringR = phase * screenWidth * 0.5f;
+            float alpha = (1f - phase) * 0.22f;
+            sr.setColor(new Color(1f, 0.82f, 0.18f, alpha));
+            // approximate ring with large circle (no native ring in ShapeRenderer)
+            sr.circle(screenWidth / 2f, screenHeight / 2f, ringR);
+        }
+
+        // Panel
+        float pw = Math.min(460f, screenWidth * 0.85f);
+        float ph = 190f;
         float px = (screenWidth - pw) / 2f;
         float py = (screenHeight - ph) / 2f;
-        sr.setColor(new Color(0.85f, 0.70f, 0.25f, 1f));
-        sr.rect(px - 4, py - 4, pw + 8, ph + 8);
-        sr.setColor(new Color(0.24f, 0.16f, 0.08f, 1f));
-        sr.rect(px, py, pw, ph);
+
+        // Panel shadow
+        sr.setColor(new Color(0f, 0f, 0f, 0.4f));
+        com.hiddenpower.ludo.render.UiSkin.drawRR(sr, px + 6, py - 6, pw, ph, 16f);
+        // Panel body
+        sr.setColor(new Color(0.10f, 0.08f, 0.22f, 0.97f));
+        com.hiddenpower.ludo.render.UiSkin.drawRR(sr, px, py, pw, ph, 16f);
+        // Gold border
+        sr.setColor(new Color(1f, 0.84f, 0.22f, 0.85f));
+        sr.rect(px + 16, py + ph - 3, pw - 32, 3f);
+        sr.rect(px + 16, py, pw - 32, 3f);
+
+        // Timer progress bar
+        float progress = revealDuration > 0 ? revealTimer / revealDuration : 0;
+        sr.setColor(new Color(0.20f, 0.16f, 0.34f, 1f));
+        sr.rect(px + 12, py + 8, pw - 24, 8f);
+        sr.setColor(new Color(1f, 0.84f, 0.22f, 0.9f));
+        sr.rect(px + 12, py + 8, (pw - 24) * progress, 8f);
+
         sr.end();
+
         batch.begin();
-        smallFont.setColor(new Color(0.85f, 0.80f, 0.70f, 1f));
-        smallFont.draw(batch, "POWER REVEALED", px + 20, py + ph - 20);
+        // "POWER REVEALED" header
+        smallFont.setColor(new Color(0.90f, 0.85f, 0.60f, 1f));
+        smallFont.draw(batch, "POWER REVEALED!", px + 20, py + ph - 18);
+
         if (revealPower != null) {
             boolean showName = revealPower.getRevealBehavior() == null || revealPower.getRevealBehavior().isShowName();
-            revealFont.setColor(new Color(0.98f, 0.90f, 0.45f, 1f));
-            String nm = showName ? revealPower.getName() : "Hidden Power";
-            revealFont.draw(batch, nm, px + 20, py + ph / 2f + 16);
-            subFont.setColor(new Color(0.85f, 0.82f, 0.74f, 1f));
-            subFont.draw(batch, revealPower.getCategory().name(), px + 20, py + 34);
+            // Category badge
+            revealFont.setColor(getCategoryColor(revealPower.getCategory().name()));
+            String nm = showName ? revealPower.getName().replace("_", " ") : "Hidden Power";
+            revealFont.draw(batch, nm, px + 20, py + ph - 58);
+            // Description
+            String desc = showName && !revealPower.getDescription().isEmpty()
+                    ? revealPower.getDescription() : "A secret power has been activated!";
+            int maxLine = 56;
+            String line1 = desc.length() > maxLine ? desc.substring(0, maxLine) : desc;
+            String line2 = desc.length() > maxLine ? desc.substring(maxLine) : "";
+            if (line2.length() > maxLine) line2 = line2.substring(0, maxLine) + "...";
+            subFont.setColor(new Color(0.80f, 0.78f, 0.92f, 0.95f));
+            subFont.draw(batch, line1, px + 20, py + 90);
+            if (!line2.isEmpty()) subFont.draw(batch, line2, px + 20, py + 72);
+            // Category label
+            subFont.setColor(getCategoryColor(revealPower.getCategory().name()));
+            subFont.draw(batch, "[" + revealPower.getCategory().name() + "]", px + 20, py + 48);
         }
+        // Tap to skip
+        subFont.setColor(new Color(0.55f, 0.52f, 0.68f, 0.8f));
+        subFont.draw(batch, "Tap to continue...", px + pw - 150f, py + 26);
         batch.end();
+    }
+
+    private Color getCategoryColor(String cat) {
+        switch (cat) {
+            case "MOVEMENT": return new Color(0.30f, 0.65f, 1.00f, 1f);
+            case "DEFENSE":  return new Color(0.20f, 0.82f, 0.35f, 1f);
+            case "ATTACK":   return new Color(0.90f, 0.22f, 0.22f, 1f);
+            case "UTILITY":  return new Color(0.75f, 0.55f, 0.95f, 1f);
+            case "CONTROL":  return new Color(1.00f, 0.65f, 0.15f, 1f);
+            default:         return new Color(0.85f, 0.82f, 0.74f, 1f);
+        }
     }
 }

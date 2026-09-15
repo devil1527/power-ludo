@@ -6,31 +6,33 @@ import com.badlogic.gdx.math.MathUtils;
 import com.hiddenpower.ludo.model.PlayerColor;
 
 /**
- * Renders a polished dice with contextual positioning near the active player's corner.
+ * Renders a polished dice at bottom-center, positioned just below the board's
+ * bottom edge so it never overlaps board path cells.
  * <p>
  * Features:
- * - Large (80x80) for easy mobile tapping
+ * - 70×70 sized for easy mobile tapping
  * - Rounded corners with shadow
- * - White face with dark dots
- * - During roll: shakes/rotates with random offset
+ * - Dark premium body with white dots
+ * - During roll: shakes with random offset
  * - After roll: settled in place with clear result
- * - Position changes to the active player's corner area
  */
 public class DiceRenderer {
 
-    private static final float DICE_SIZE = 55f;
-    private static final float DOT_RADIUS = 5f;
+    private static final float DICE_SIZE = 70f;
+    private static final float DOT_RADIUS = 5.5f;
     private static final float ROLL_DURATION = 0.7f;
-    private static final float CORNER_RADIUS = 8f;
+    private static final float CORNER_RADIUS = 9f;
 
-    // Position for each player corner (set by setActivePlayer or defaults)
+    // Current rendered position
     private float diceX;
     private float diceY;
 
-    // Board rect reference for calculating corner positions
-    private float boardX;
-    private float boardY;
-    private float boardSize;
+    // Board bottom edge Y — dice sits just below this
+    private float boardBottomY = 0f;
+
+    // Screen size
+    private int screenWidth  = 800;
+    private int screenHeight = 800;
 
     private int displayedValue = 1;
     private int finalValue = 0;
@@ -47,52 +49,42 @@ public class DiceRenderer {
     private PlayerColor activeColor = PlayerColor.RED;
 
     public DiceRenderer() {
-        // Default position (will be updated when board rect is set)
-        this.diceX = 50f;
-        this.diceY = 50f;
+        this.diceX = 400f - DICE_SIZE / 2f;
+        this.diceY = 16f;
     }
 
     /**
-     * Sets the board rectangle for calculating corner positions.
+     * Sets the board rectangle. Dice is horizontally centered and positioned
+     * just below the board's bottom edge so it never overlaps path cells.
      */
     public void setBoardRect(float boardX, float boardY, float boardSize) {
-        this.boardX = boardX;
-        this.boardY = boardY;
-        this.boardSize = boardSize;
+        this.boardBottomY = boardY; // bottom edge of board in screen coords
+        updateDicePosition();
+    }
+
+    /** Updates screen size and repositions dice to bottom center below board. */
+    public void setScreenSize(int w, int h) {
+        this.screenWidth  = w;
+        this.screenHeight = h;
         updateDicePosition();
     }
 
     /**
-     * Changes the dice position to the active player's corner.
+     * Changes the dice active player colour for glow ring.
      */
     public void setActivePlayer(PlayerColor activeColor) {
         this.activeColor = activeColor;
-        updateDicePosition();
+        // Position does not change per player — always bottom-center below board
     }
 
+    /**
+     * Positions the dice at the fixed bottom HUD row (y=34) where the PowerHud
+     * buttons also sit, horizontally centered. This row is always fully visible
+     * and never overlaps board path cells.
+     */
     private void updateDicePosition() {
-        switch (activeColor) {
-            case RED:
-                // Bottom-left: outside board, in the wood margin
-                diceX = boardX - 65f;
-                diceY = boardY - 10f;
-                break;
-            case YELLOW:
-                // Bottom-right: outside board, in the wood margin
-                diceX = boardX + boardSize + 10f;
-                diceY = boardY - 10f;
-                break;
-            case GREEN:
-                // Top-right: outside board, in the wood margin
-                diceX = boardX + boardSize + 10f;
-                diceY = boardY + boardSize - DICE_SIZE;
-                break;
-            case BLUE:
-                // Top-left: outside board, in the wood margin
-                diceX = boardX - 65f;
-                diceY = boardY + boardSize - DICE_SIZE;
-                break;
-        }
+        diceX = screenWidth / 2f - DICE_SIZE / 2f;
+        diceY = 34f; // matches PowerHud layout y-baseline so dice + buttons sit flush
     }
 
     /**
@@ -182,7 +174,7 @@ public class DiceRenderer {
      * Uses a generous hit area (larger than visual) for mobile friendliness.
      */
     public float[] getBounds() {
-        float hitPadding = 10f;
+        float hitPadding = 12f;
         return new float[]{
             diceX - hitPadding,
             diceY - hitPadding,
@@ -192,7 +184,7 @@ public class DiceRenderer {
     }
 
     /**
-     * Renders the polished dice.
+     * Renders the premium dark dice with player colour glow.
      */
     public void render(ShapeRenderer shapeRenderer) {
         float renderX = diceX + shakeOffsetX;
@@ -200,34 +192,34 @@ public class DiceRenderer {
 
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
 
-        // Shadow underneath
-        shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.3f));
-        drawRoundedRect(shapeRenderer, renderX + 4, renderY - 4, DICE_SIZE, DICE_SIZE, CORNER_RADIUS);
+        // Player colour glow ring
+        Color ac = BoardRenderer.getPlayerColor(activeColor);
+        float glowAlpha = rolling ? 0.60f : 0.30f;
+        shapeRenderer.setColor(new Color(ac.r, ac.g, ac.b, glowAlpha));
+        drawRoundedRect(shapeRenderer, renderX - 7, renderY - 7, DICE_SIZE + 14, DICE_SIZE + 14, CORNER_RADIUS + 4);
 
-        // Glow border for rolling state
-        if (rolling) {
-            shapeRenderer.setColor(new Color(1f, 0.85f, 0.2f, 0.7f));
-            drawRoundedRect(shapeRenderer, renderX - 4, renderY - 4, DICE_SIZE + 8, DICE_SIZE + 8, CORNER_RADIUS + 2);
-        }
+        // Shadow
+        shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.5f));
+        drawRoundedRect(shapeRenderer, renderX + 3, renderY - 3, DICE_SIZE, DICE_SIZE, CORNER_RADIUS);
 
-        // Dice body (white with slight gradient effect)
-        shapeRenderer.setColor(new Color(0.98f, 0.98f, 0.96f, 1f));
+        // Dice body (dark premium casino style)
+        shapeRenderer.setColor(new Color(0.10f, 0.08f, 0.18f, 1f));
         drawRoundedRect(shapeRenderer, renderX, renderY, DICE_SIZE, DICE_SIZE, CORNER_RADIUS);
 
-        // Top highlight (lighter area on upper half for 3D look)
-        shapeRenderer.setColor(new Color(1f, 1f, 1f, 0.4f));
-        shapeRenderer.rect(renderX + CORNER_RADIUS, renderY + DICE_SIZE * 0.5f,
-                DICE_SIZE - 2 * CORNER_RADIUS, DICE_SIZE * 0.35f);
+        // Subtle top sheen
+        shapeRenderer.setColor(new Color(1f, 1f, 1f, 0.06f));
+        drawRoundedRect(shapeRenderer, renderX + CORNER_RADIUS, renderY + DICE_SIZE * 0.55f,
+                DICE_SIZE - 2 * CORNER_RADIUS, DICE_SIZE * 0.32f, 4f);
 
-        // Draw dots
-        shapeRenderer.setColor(new Color(0.15f, 0.15f, 0.15f, 1f));
+        // Draw dots (white on dark)
+        shapeRenderer.setColor(new Color(0.96f, 0.96f, 0.96f, 1f));
         drawDots(shapeRenderer, displayedValue, renderX, renderY);
 
         shapeRenderer.end();
 
-        // Border line
+        // Border line in player colour
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-        shapeRenderer.setColor(new Color(0.4f, 0.35f, 0.3f, 0.6f));
+        shapeRenderer.setColor(new Color(ac.r, ac.g, ac.b, 0.7f));
         shapeRenderer.rect(renderX + 2, renderY + 2, DICE_SIZE - 4, DICE_SIZE - 4);
         shapeRenderer.end();
     }

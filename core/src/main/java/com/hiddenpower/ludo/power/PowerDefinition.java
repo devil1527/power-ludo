@@ -16,6 +16,7 @@ import com.hiddenpower.ludo.model.TimingWindow;
 public class PowerDefinition {
 
     private String name;
+    private String description;
     private PowerCategory category;
     private TimingWindow timingWindow;
     private TargetRules targetRules;
@@ -50,6 +51,14 @@ public class PowerDefinition {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getDescription() {
+        return description != null ? description : "";
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public PowerCategory getCategory() {

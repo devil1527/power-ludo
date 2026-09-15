@@ -16,6 +16,7 @@ import com.hiddenpower.ludo.screen.GamePlayScreen;
 import com.hiddenpower.ludo.screen.GameSetupScreen;
 import com.hiddenpower.ludo.screen.MainMenuScreen;
 import com.hiddenpower.ludo.screen.ModeSelectScreen;
+import com.hiddenpower.ludo.screen.PlayerIntroScreen;
 import com.hiddenpower.ludo.screen.PowerSelectionScreen;
 import com.hiddenpower.ludo.screen.VictoryScreen;
 
@@ -75,7 +76,20 @@ public class HiddenPowersLudo extends Game {
         setScreen(selection);
     }
 
-    public void startGame(GameState gameState) {
+    public void startGame(final GameState gameState) {
+        // Show dramatic player intro before gameplay
+        PlayerIntroScreen intro = new PlayerIntroScreen(gameState.getPlayers());
+        intro.setIntroCompleteListener(new PlayerIntroScreen.IntroCompleteListener() {
+            @Override
+            public void onIntroComplete() {
+                showGameAfterIntro(gameState);
+            }
+        });
+        setScreen(intro);
+    }
+
+    /** Starts the actual gameplay screen (called after intro finishes). */
+    public void showGameAfterIntro(GameState gameState) {
         setScreen(new GamePlayScreen(this, gameState));
     }
 

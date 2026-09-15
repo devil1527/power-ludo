@@ -1,6 +1,7 @@
 [
   {
     "name": "Teleport",
+    "description": "Instead of moving, instantly jump one of your pieces to any unoccupied safe cell on the board. Great for dodging danger or grabbing a strategic position.",
     "category": "MOVEMENT",
     "timing_window": "instead_of_move",
     "target_rules": {
@@ -40,6 +41,7 @@
   },
   {
     "name": "Shield",
+    "description": "Protect one of your pieces with an impenetrable shield for 2 turns. While shielded, opponents cannot capture that piece.",
     "category": "DEFENSE",
     "timing_window": "before_roll",
     "target_rules": {
@@ -73,6 +75,7 @@
   },
   {
     "name": "Magnet",
+    "description": "Pull the nearest opponent piece 3 cells closer to you. Use it to drag enemies into your capture range!",
     "category": "ATTACK",
     "timing_window": "after_roll",
     "target_rules": {
@@ -105,6 +108,7 @@
   },
   {
     "name": "Double_Move",
+    "description": "Move the same piece twice using the dice value. After rolling, one of your pieces leaps forward double the distance!",
     "category": "MOVEMENT",
     "timing_window": "after_roll",
     "target_rules": {
@@ -137,6 +141,7 @@
   },
   {
     "name": "Blast",
+    "description": "Obliterate any opponent piece on the shared path and send it straight back home. Does not work on safe cells or in home lanes.",
     "category": "ATTACK",
     "timing_window": "after_roll",
     "target_rules": {
@@ -172,6 +177,7 @@
   },
   {
     "name": "Ghost",
+    "description": "Make one of your pieces invisible and uncapturable for 3 turns. Opponents can walk right through it without capturing!",
     "category": "DEFENSE",
     "timing_window": "before_roll",
     "target_rules": {
@@ -211,6 +217,7 @@
   },
   {
     "name": "Dice_Swap",
+    "description": "Don't like your roll? Reroll the dice immediately after rolling and use the new result instead. Can turn a bad roll into a great one!",
     "category": "UTILITY",
     "timing_window": "after_roll",
     "target_rules": {
@@ -237,6 +244,7 @@
   },
   {
     "name": "Reverse",
+    "description": "Push an opponent piece within 5 cells backwards by 5 spaces. Use it instead of your normal move to delay a nearby threat.",
     "category": "CONTROL",
     "timing_window": "instead_of_move",
     "target_rules": {
