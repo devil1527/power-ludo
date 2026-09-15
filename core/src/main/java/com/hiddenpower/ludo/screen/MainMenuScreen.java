@@ -11,7 +11,9 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.MathUtils;
 import com.hiddenpower.ludo.HiddenPowersLudo;
+import com.hiddenpower.ludo.audio.AudioManager;
 import com.hiddenpower.ludo.render.Fonts;
+import com.hiddenpower.ludo.render.ScreenScale;
 import com.hiddenpower.ludo.render.UiSkin;
 
 /**
@@ -62,23 +64,34 @@ public class MainMenuScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch   = new SpriteBatch();
-        titleFont     = Fonts.generate(58, new Color(1f, 0.88f, 0.30f, 1f), true);
-        subTitleFont  = Fonts.generate(36, new Color(0.92f, 0.88f, 0.98f, 1f), true);
-        buttonFont    = Fonts.generate(28, new Color(0.12f, 0.08f, 0.02f, 1f), false);
-        taglineFont   = Fonts.generate(16, new Color(0.65f, 0.60f, 0.80f, 1f), false);
-        versionFont   = Fonts.generate(12, new Color(0.40f, 0.38f, 0.50f, 1f), false);
         glyphLayout   = new GlyphLayout();
 
         screenWidth  = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
+        ScreenScale.update(screenWidth, screenHeight);
+        generateFonts();
         layoutButton();
         initParticles();
         Gdx.input.setInputProcessor(this);
+        AudioManager.getInstance().playMenuMusic();
+    }
+
+    private void generateFonts() {
+        if (titleFont    != null) titleFont.dispose();
+        if (subTitleFont != null) subTitleFont.dispose();
+        if (buttonFont   != null) buttonFont.dispose();
+        if (taglineFont  != null) taglineFont.dispose();
+        if (versionFont  != null) versionFont.dispose();
+        titleFont    = Fonts.generate(ScreenScale.sp(58), new Color(1f, 0.88f, 0.30f, 1f), true);
+        subTitleFont = Fonts.generate(ScreenScale.sp(36), new Color(0.92f, 0.88f, 0.98f, 1f), true);
+        buttonFont   = Fonts.generate(ScreenScale.sp(28), new Color(0.12f, 0.08f, 0.02f, 1f), false);
+        taglineFont  = Fonts.generate(ScreenScale.sp(16), new Color(0.65f, 0.60f, 0.80f, 1f), false);
+        versionFont  = Fonts.generate(ScreenScale.sp(12), new Color(0.40f, 0.38f, 0.50f, 1f), false);
     }
 
     private void layoutButton() {
-        btnW = Math.min(320f, screenWidth * 0.58f);
-        btnH = 68f;
+        btnW = Math.min(ScreenScale.dp(320), screenWidth * 0.58f);
+        btnH = ScreenScale.dp(68);
         btnX = (screenWidth - btnW) / 2f;
         btnY = screenHeight * 0.18f;
     }
@@ -174,8 +187,8 @@ public class MainMenuScreen extends InputAdapter implements Screen {
         }
 
         // ── Title plate (glassmorphism panel) ──
-        float pw = Math.min(520f, screenWidth * 0.82f);
-        float ph = 130f;
+        float pw = Math.min(ScreenScale.dp(520), screenWidth * 0.82f);
+        float ph = ScreenScale.dp(130);
         float px = (screenWidth - pw) / 2f;
         float py = screenHeight * 0.58f;
 
@@ -264,12 +277,14 @@ public class MainMenuScreen extends InputAdapter implements Screen {
     public void resize(int width, int height) {
         screenWidth  = width;
         screenHeight = height;
+        ScreenScale.update(width, height);
+        generateFonts();
         layoutButton();
     }
 
     @Override public void pause()  { }
     @Override public void resume() { }
-    @Override public void hide()   { dispose(); }
+    @Override public void hide()   { AudioManager.getInstance().stopMusic(); dispose(); }
 
     @Override
     public void dispose() {

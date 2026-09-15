@@ -16,7 +16,9 @@ import com.hiddenpower.ludo.model.PlayerColor;
 import com.hiddenpower.ludo.render.BoardRenderer;
 import com.hiddenpower.ludo.render.Fonts;
 import com.hiddenpower.ludo.render.PieceRenderer;
+import com.hiddenpower.ludo.render.ScreenScale;
 import com.hiddenpower.ludo.render.UiSkin;
+import com.hiddenpower.ludo.audio.AudioManager;
 
 import java.util.List;
 
@@ -78,6 +80,9 @@ public class PlayerIntroScreen extends InputAdapter implements Screen {
     private float shakeX = 0f, shakeY = 0f;
     private float shakeMag = 0f;
 
+    /** Tracks whether we have already played the roar SFX for the current player. */
+    private boolean roarPlayed = false;
+
     public PlayerIntroScreen(List<Player> players) {
         this.players = players;
     }
@@ -92,20 +97,31 @@ public class PlayerIntroScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch   = new SpriteBatch();
-        titleFont     = Fonts.generate(60, new Color(1f, 1f, 1f, 1f), true);
-        roarFont      = Fonts.generate(88, new Color(1f, 0.92f, 0.20f, 1f), true);
-        nameFont      = Fonts.generate(32, new Color(1f, 0.88f, 0.28f, 1f), true);
-        subFont       = Fonts.generate(16, new Color(0.68f, 0.66f, 0.80f, 1f), false);
         glyphLayout   = new GlyphLayout();
 
         screenWidth  = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
+        ScreenScale.update(screenWidth, screenHeight);
+        generateFonts();
 
         currentPlayerIndex = 0;
         playerTimer = 0f;
         beginPlayer();
 
         Gdx.input.setInputProcessor(this);
+        // Stop menu music; game music plays after all intros complete
+        AudioManager.getInstance().stopMusic();
+    }
+
+    private void generateFonts() {
+        if (titleFont != null) titleFont.dispose();
+        if (roarFont  != null) roarFont.dispose();
+        if (nameFont  != null) nameFont.dispose();
+        if (subFont   != null) subFont.dispose();
+        titleFont = Fonts.generate(ScreenScale.sp(60), new Color(1f, 1f, 1f, 1f), true);
+        roarFont  = Fonts.generate(ScreenScale.sp(88), new Color(1f, 0.92f, 0.20f, 1f), true);
+        nameFont  = Fonts.generate(ScreenScale.sp(32), new Color(1f, 0.88f, 0.28f, 1f), true);
+        subFont   = Fonts.generate(ScreenScale.sp(16), new Color(0.68f, 0.66f, 0.80f, 1f), false);
     }
 
     /** Called each time a new player intro starts. */
@@ -113,6 +129,7 @@ public class PlayerIntroScreen extends InputAdapter implements Screen {
         spawnParticles();
         launchRings();
         shakeX = 0; shakeY = 0; shakeMag = 0;
+        roarPlayed = false;   // reset so the roar plays once per player
     }
 
     private void spawnParticles() {
@@ -179,6 +196,11 @@ public class PlayerIntroScreen extends InputAdapter implements Screen {
         }
         // Screen shake (roar phase)
         if (roaring) {
+            // Play roar SFX exactly once, right at the start of the roar phase
+            if (!roarPlayed) {
+                AudioManager.getInstance().playRoar(color);
+                roarPlayed = true;
+            }
             float roarT = (t - APPEAR_END) / (ROAR_END - APPEAR_END);
             shakeMag = 14f * (1f - roarT);   // decays over roar phase
             shakeX   = shakeMag * MathUtils.random(-1f, 1f);
@@ -370,6 +392,7 @@ public class PlayerIntroScreen extends InputAdapter implements Screen {
         currentPlayerIndex++;
         playerTimer = 0f;
         if (currentPlayerIndex >= players.size()) {
+            AudioManager.getInstance().playGameMusic();
             if (listener != null) listener.onIntroComplete();
         } else {
             beginPlayer();
@@ -408,7 +431,11 @@ public class PlayerIntroScreen extends InputAdapter implements Screen {
 
     // ── Screen lifecycle ──────────────────────────────────────────────────────
 
-    @Override public void resize(int w, int h) { screenWidth = w; screenHeight = h; }
+    @Override public void resize(int w, int h) {
+        screenWidth = w; screenHeight = h;
+        ScreenScale.update(w, h);
+        generateFonts();
+    }
     @Override public void pause()  { }
     @Override public void resume() { }
     @Override public void hide()   { dispose(); }

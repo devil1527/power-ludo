@@ -3,6 +3,7 @@ package com.hiddenpower.ludo;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
+import com.hiddenpower.ludo.audio.AudioManager;
 import com.hiddenpower.ludo.engine.GameEngine;
 import com.hiddenpower.ludo.engine.MoveValidator;
 import com.hiddenpower.ludo.engine.RandomDiceRoller;
@@ -28,6 +29,7 @@ public class HiddenPowersLudo extends Game {
 
     @Override
     public void create() {
+        AudioManager.getInstance().load();
         loadPowers();
         showMainMenu();
     }

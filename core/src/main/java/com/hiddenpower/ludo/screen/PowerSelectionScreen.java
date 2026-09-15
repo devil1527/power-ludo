@@ -16,6 +16,7 @@ import com.hiddenpower.ludo.power.PowerDefinition;
 import com.hiddenpower.ludo.power.PowerInstance;
 import com.hiddenpower.ludo.render.BoardRenderer;
 import com.hiddenpower.ludo.render.Fonts;
+import com.hiddenpower.ludo.render.ScreenScale;
 import com.hiddenpower.ludo.render.UiSkin;
 
 import java.util.ArrayList;
@@ -57,12 +58,9 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
     private Phase phase      = Phase.HANDOFF;
     private int currentPlayerIndex = 0;
 
-    // Card layout
+    // Card layout (derived via ScreenScale at runtime)
     private static final int COLS = 2;
-    private static final float CARD_W = 320f;
-    private static final float CARD_H = 130f;
-    private static final float CARD_GAP_X = 20f;
-    private static final float CARD_GAP_Y = 16f;
+    private float cardW, cardH, cardGapX, cardGapY;
 
     private float gridStartX, gridStartY;
     private List<PowerDefinition> shuffledPowers;
@@ -86,17 +84,12 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer  = new ShapeRenderer();
         spriteBatch    = new SpriteBatch();
-        titleFont      = Fonts.generate(30, new Color(1f, 0.88f, 0.28f, 1f), true);
-        cardNameFont   = Fonts.generate(20, new Color(0.96f, 0.94f, 1.00f, 1f), true);
-        cardDescFont   = Fonts.generate(13, new Color(0.72f, 0.70f, 0.82f, 1f), false);
-        categoryFont   = Fonts.generate(12, new Color(1f, 1f, 1f, 1f), true);
-        buttonFont     = Fonts.generate(22, new Color(0.10f, 0.06f, 0.02f, 1f), false);
-        handoffFont    = Fonts.generate(38, new Color(1f, 0.88f, 0.28f, 1f), true);
-        handoffSubFont = Fonts.generate(20, new Color(0.75f, 0.72f, 0.88f, 1f), false);
         glyphLayout    = new GlyphLayout();
 
         screenWidth  = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
+        ScreenScale.update(screenWidth, screenHeight);
+        generateFonts();
 
         shuffledPowers = new ArrayList<>(allPowers);
         Collections.shuffle(shuffledPowers);
@@ -105,18 +98,40 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         Gdx.input.setInputProcessor(this);
     }
 
+    private void generateFonts() {
+        if (titleFont      != null) titleFont.dispose();
+        if (cardNameFont   != null) cardNameFont.dispose();
+        if (cardDescFont   != null) cardDescFont.dispose();
+        if (categoryFont   != null) categoryFont.dispose();
+        if (buttonFont     != null) buttonFont.dispose();
+        if (handoffFont    != null) handoffFont.dispose();
+        if (handoffSubFont != null) handoffSubFont.dispose();
+        titleFont      = Fonts.generate(ScreenScale.sp(30), new Color(1f, 0.88f, 0.28f, 1f), true);
+        cardNameFont   = Fonts.generate(ScreenScale.sp(20), new Color(0.96f, 0.94f, 1.00f, 1f), true);
+        cardDescFont   = Fonts.generate(ScreenScale.sp(13), new Color(0.72f, 0.70f, 0.82f, 1f), false);
+        categoryFont   = Fonts.generate(ScreenScale.sp(12), new Color(1f, 1f, 1f, 1f), true);
+        buttonFont     = Fonts.generate(ScreenScale.sp(22), new Color(0.10f, 0.06f, 0.02f, 1f), false);
+        handoffFont    = Fonts.generate(ScreenScale.sp(38), new Color(1f, 0.88f, 0.28f, 1f), true);
+        handoffSubFont = Fonts.generate(ScreenScale.sp(20), new Color(0.75f, 0.72f, 0.88f, 1f), false);
+    }
+
     private void layout() {
+        cardW    = Math.min(ScreenScale.dp(320), (screenWidth - ScreenScale.dp(40)) / COLS);
+        cardH    = ScreenScale.dp(130);
+        cardGapX = ScreenScale.dp(20);
+        cardGapY = ScreenScale.dp(16);
+
         int rows = (int) Math.ceil(shuffledPowers.size() / (float) COLS);
-        float totalW = COLS * CARD_W + (COLS - 1) * CARD_GAP_X;
+        float totalW = COLS * cardW + (COLS - 1) * cardGapX;
         gridStartX = (screenWidth - totalW) / 2f;
-        float totalH = rows * CARD_H + (rows - 1) * CARD_GAP_Y;
-        gridStartY = screenHeight - 90f - totalH;
+        float totalH = rows * cardH + (rows - 1) * cardGapY;
+        gridStartY = screenHeight - ScreenScale.dp(90) - totalH;
 
-        confirmW = 260f; confirmH = 58f;
+        confirmW = ScreenScale.dp(260); confirmH = ScreenScale.dp(58);
         confirmX = (screenWidth - confirmW) / 2f;
-        confirmY = 20f;
+        confirmY = ScreenScale.dp(20);
 
-        readyW = 260f; readyH = 62f;
+        readyW = ScreenScale.dp(260); readyH = ScreenScale.dp(62);
         readyX = (screenWidth - readyW) / 2f;
         readyY = screenHeight * 0.25f;
     }
@@ -239,12 +254,9 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
     private void renderCard(int idx, PowerDefinition def) {
         int col = idx % COLS;
         int row = idx / COLS;
-        float x = gridStartX + col * (CARD_W + CARD_GAP_X);
-        float y = gridStartY + (shuffledPowers.size() / COLS - 1 - row) * (CARD_H + CARD_GAP_Y)
-                  + (row > (shuffledPowers.size() / COLS - 1) ? 0 : 0);
-        // Recalculate correctly:
         int totalRows = (int) Math.ceil(shuffledPowers.size() / (float) COLS);
-        y = gridStartY + (totalRows - 1 - row) * (CARD_H + CARD_GAP_Y);
+        float x = gridStartX + col * (cardW + cardGapX);
+        float y = gridStartY + (totalRows - 1 - row) * (cardH + cardGapY);
 
         boolean isSel = selected.contains(idx);
         Color catColor = categoryColor(def.getCategory().name());
@@ -253,34 +265,34 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         if (isSel) {
             float p = 0.18f + 0.10f * MathUtils.sin(stateTime * 3f);
             shapeRenderer.setColor(new Color(catColor.r, catColor.g, catColor.b, p));
-            UiSkin.drawRR(shapeRenderer, x - 6, y - 6, CARD_W + 12, CARD_H + 12, 14f);
+            UiSkin.drawRR(shapeRenderer, x - 6, y - 6, cardW + 12, cardH + 12, 14f);
         }
         // Card body
         shapeRenderer.setColor(isSel
             ? new Color(0.16f, 0.12f, 0.28f, 0.97f)
             : new Color(0.10f, 0.08f, 0.20f, 0.92f));
-        UiSkin.drawRR(shapeRenderer, x, y, CARD_W, CARD_H, 10f);
+        UiSkin.drawRR(shapeRenderer, x, y, cardW, cardH, 10f);
 
         // Category badge
         shapeRenderer.setColor(new Color(catColor.r, catColor.g, catColor.b, 0.85f));
-        UiSkin.drawRR(shapeRenderer, x + CARD_W - 82f, y + CARD_H - 26f, 78f, 22f, 6f);
+        UiSkin.drawRR(shapeRenderer, x + cardW - 82f, y + cardH - 26f, 78f, 22f, 6f);
 
         // Selected checkmark circle
         if (isSel) {
             shapeRenderer.setColor(new Color(catColor.r, catColor.g, catColor.b, 1f));
-            shapeRenderer.circle(x + 18f, y + CARD_H - 18f, 10f);
+            shapeRenderer.circle(x + 18f, y + cardH - 18f, 10f);
             shapeRenderer.setColor(new Color(1f, 1f, 1f, 1f));
-            shapeRenderer.circle(x + 18f, y + CARD_H - 18f, 6f);
+            shapeRenderer.circle(x + 18f, y + cardH - 18f, 6f);
         }
 
         shapeRenderer.end();
 
         spriteBatch.begin();
         cardNameFont.setColor(isSel ? new Color(1f, 0.92f, 0.60f, 1f) : new Color(0.92f, 0.90f, 1f, 1f));
-        cardNameFont.draw(spriteBatch, def.getName().replace("_", " "), x + 14f, y + CARD_H - 12f);
+        cardNameFont.draw(spriteBatch, def.getName().replace("_", " "), x + 14f, y + cardH - 12f);
 
         categoryFont.setColor(Color.WHITE);
-        categoryFont.draw(spriteBatch, def.getCategory().name(), x + CARD_W - 78f, y + CARD_H - 10f);
+        categoryFont.draw(spriteBatch, def.getCategory().name(), x + cardW - 78f, y + cardH - 10f);
 
         String desc = def.getDescription();
         if (desc != null && !desc.isEmpty()) {
@@ -290,8 +302,8 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
             String line2 = desc.length() > maxLine ? desc.substring(maxLine) : "";
             if (line2.length() > maxLine) line2 = line2.substring(0, maxLine) + "...";
             cardDescFont.setColor(new Color(0.72f, 0.70f, 0.84f, 0.92f));
-            cardDescFont.draw(spriteBatch, line1, x + 14f, y + CARD_H - 42f);
-            if (!line2.isEmpty()) cardDescFont.draw(spriteBatch, line2, x + 14f, y + CARD_H - 58f);
+            cardDescFont.draw(spriteBatch, line1, x + 14f, y + cardH - 42f);
+            if (!line2.isEmpty()) cardDescFont.draw(spriteBatch, line2, x + 14f, y + cardH - 58f);
         }
 
         // Timing badge
@@ -348,9 +360,9 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         for (int i = 0; i < shuffledPowers.size(); i++) {
             int col = i % COLS;
             int row = i / COLS;
-            float x = gridStartX + col * (CARD_W + CARD_GAP_X);
-            float y = gridStartY + (totalRows - 1 - row) * (CARD_H + CARD_GAP_Y);
-            if (screenX >= x && screenX <= x + CARD_W && worldY >= y && worldY <= y + CARD_H) {
+            float x = gridStartX + col * (cardW + cardGapX);
+            float y = gridStartY + (totalRows - 1 - row) * (cardH + cardGapY);
+            if (screenX >= x && screenX <= x + cardW && worldY >= y && worldY <= y + cardH) {
                 if (selected.contains(i)) {
                     selected.remove(Integer.valueOf(i));
                 } else if (selected.size() < 2) {
@@ -380,6 +392,8 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
     public void resize(int width, int height) {
         screenWidth  = width;
         screenHeight = height;
+        ScreenScale.update(width, height);
+        generateFonts();
         layout();
     }
 

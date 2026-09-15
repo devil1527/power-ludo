@@ -24,9 +24,12 @@ import com.hiddenpower.ludo.model.Player;
 import com.hiddenpower.ludo.model.PlayerColor;
 import com.hiddenpower.ludo.model.TurnPhase;
 import com.hiddenpower.ludo.model.TurnState;
+import com.hiddenpower.ludo.audio.AudioManager;
 import com.hiddenpower.ludo.render.BoardRenderer;
 import com.hiddenpower.ludo.render.DiceRenderer;
+import com.hiddenpower.ludo.render.Fonts;
 import com.hiddenpower.ludo.render.PieceRenderer;
+import com.hiddenpower.ludo.render.ScreenScale;
 import com.hiddenpower.ludo.power.PowerEngine;
 import com.hiddenpower.ludo.power.PowerEngineFactory;
 
@@ -93,7 +96,8 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     private float stateTime = 0f;
 
     // Menu/pause button
-    private float menuBtnX, menuBtnY, menuBtnW = 70f, menuBtnH = 32f;
+    private float menuBtnX, menuBtnY;
+    private float menuBtnW, menuBtnH;
 
     // Debug: toggle cell number overlay (helps verify movement counts)
     private static final boolean showCellNumbers = false;
@@ -115,14 +119,12 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch = new SpriteBatch();
-        font      = com.hiddenpower.ludo.render.Fonts.generate(24, com.badlogic.gdx.graphics.Color.WHITE, true);
-        smallFont = com.hiddenpower.ludo.render.Fonts.generate(18, com.badlogic.gdx.graphics.Color.WHITE, false);
-        topBarFont  = com.hiddenpower.ludo.render.Fonts.generate(20, new Color(1f, 0.88f, 0.28f, 1f), true);
-        menuBtnFont = com.hiddenpower.ludo.render.Fonts.generate(14, new Color(0.90f, 0.86f, 0.95f, 1f), false);
         glyphLayout = new GlyphLayout();
 
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
+        ScreenScale.update(screenWidth, screenHeight);
+        generateFonts();
 
         // Initialize renderers
         boardRenderer = new BoardRenderer();
@@ -164,6 +166,19 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         uiState = UIState.WAITING_FOR_ROLL;
         updateDiceForActivePlayer();
         updateStatusMessage();
+    }
+
+    private void generateFonts() {
+        if (font        != null) font.dispose();
+        if (smallFont   != null) smallFont.dispose();
+        if (topBarFont  != null) topBarFont.dispose();
+        if (menuBtnFont != null) menuBtnFont.dispose();
+        font        = Fonts.generate(ScreenScale.sp(24), Color.WHITE, true);
+        smallFont   = Fonts.generate(ScreenScale.sp(18), Color.WHITE, false);
+        topBarFont  = Fonts.generate(ScreenScale.sp(20), new Color(1f, 0.88f, 0.28f, 1f), true);
+        menuBtnFont = Fonts.generate(ScreenScale.sp(14), new Color(0.90f, 0.86f, 0.95f, 1f), false);
+        menuBtnW    = ScreenScale.dp(70);
+        menuBtnH    = ScreenScale.dp(32);
     }
 
     @Override
@@ -246,6 +261,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         gameEngine.rollDice(gameState);
         TurnState turn = gameState.getCurrentTurn();
         int result = turn.getDiceResult();
+        AudioManager.getInstance().playDiceRoll();
 
         if (gameEngine.isThirdConsecutiveSix(turn)) {
             gameEngine.handleThirdConsecutiveSix(gameState);
@@ -264,6 +280,7 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
         if (powerHud != null && powerHud.isBusy()) return;
         if (uiState != UIState.WAITING_FOR_PIECE_SELECTION) return;
         if (movablePieces == null || !movablePieces.contains(piece)) return;
+        AudioManager.getInstance().playPieceMove();
 
         // Capture the piece's location type BEFORE the move to determine animation cell count
         LocationType fromLocationType = piece.getLocation().getType();
@@ -673,6 +690,8 @@ public class GamePlayScreen implements Screen, UnifiedInputHandler.InputCallback
     public void resize(int width, int height) {
         this.screenWidth = width;
         this.screenHeight = height;
+        ScreenScale.update(width, height);
+        generateFonts();
         inputHandler.setScreenHeight(height);
         boardRenderer.recalculateLayout(width, height);
         if (powerHud != null) powerHud.setScreenSize(width, height);

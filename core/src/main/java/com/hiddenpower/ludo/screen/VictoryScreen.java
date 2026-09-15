@@ -15,7 +15,9 @@ import com.hiddenpower.ludo.model.Player;
 import com.hiddenpower.ludo.model.PlayerColor;
 import com.hiddenpower.ludo.render.BoardRenderer;
 import com.hiddenpower.ludo.render.Fonts;
+import com.hiddenpower.ludo.render.ScreenScale;
 import com.hiddenpower.ludo.render.UiSkin;
+import com.hiddenpower.ludo.audio.AudioManager;
 
 import java.util.List;
 
@@ -61,27 +63,39 @@ public class VictoryScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch   = new SpriteBatch();
-        titleFont  = Fonts.generate(22, new Color(1f, 0.88f, 0.30f, 1f), true);
-        winnerFont = Fonts.generate(56, new Color(1f, 0.92f, 0.30f, 1f), true);
-        rankFont   = Fonts.generate(28, new Color(0.95f, 0.92f, 1f, 1f), true);
-        buttonFont = Fonts.generate(24, new Color(0.10f, 0.06f, 0.02f, 1f), false);
-        labelFont  = Fonts.generate(16, new Color(0.70f, 0.68f, 0.80f, 1f), false);
         glyphLayout = new GlyphLayout();
-
         screenWidth  = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
+        ScreenScale.update(screenWidth, screenHeight);
+        generateFonts();
         layoutButtons();
         spawnParticles();
         Gdx.input.setInputProcessor(this);
+        // Play victory fanfare then switch to menu music for the victory screen
+        AudioManager.getInstance().playVictory();
+    }
+
+    private void generateFonts() {
+        if (titleFont  != null) titleFont.dispose();
+        if (winnerFont != null) winnerFont.dispose();
+        if (rankFont   != null) rankFont.dispose();
+        if (buttonFont != null) buttonFont.dispose();
+        if (labelFont  != null) labelFont.dispose();
+        titleFont  = Fonts.generate(ScreenScale.sp(22), new Color(1f, 0.88f, 0.30f, 1f), true);
+        winnerFont = Fonts.generate(ScreenScale.sp(56), new Color(1f, 0.92f, 0.30f, 1f), true);
+        rankFont   = Fonts.generate(ScreenScale.sp(28), new Color(0.95f, 0.92f, 1f, 1f), true);
+        buttonFont = Fonts.generate(ScreenScale.sp(24), new Color(0.10f, 0.06f, 0.02f, 1f), false);
+        labelFont  = Fonts.generate(ScreenScale.sp(16), new Color(0.70f, 0.68f, 0.80f, 1f), false);
     }
 
     private void layoutButtons() {
-        float bw = Math.min(260f, screenWidth * 0.46f), bh = 60f;
-        float gap = 20f;
+        float bw = Math.min(ScreenScale.dp(260), screenWidth * 0.46f);
+        float bh = ScreenScale.dp(60);
+        float gap = ScreenScale.dp(20);
         float totalW = bw * 2 + gap;
         float bx = (screenWidth - totalW) / 2f;
         float by = screenHeight * 0.12f;
-        playBtnX = bx;       playBtnY = by; playBtnW = bw; playBtnH = bh;
+        playBtnX = bx;           playBtnY = by; playBtnW = bw; playBtnH = bh;
         menuBtnX = bx + bw + gap; menuBtnY = by; menuBtnW = bw; menuBtnH = bh;
     }
 
@@ -270,6 +284,8 @@ public class VictoryScreen extends InputAdapter implements Screen {
     public void resize(int width, int height) {
         screenWidth  = width;
         screenHeight = height;
+        ScreenScale.update(width, height);
+        generateFonts();
         layoutButtons();
     }
 

@@ -11,7 +11,9 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.hiddenpower.ludo.HiddenPowersLudo;
+import com.hiddenpower.ludo.audio.AudioManager;
 import com.hiddenpower.ludo.render.Fonts;
+import com.hiddenpower.ludo.render.ScreenScale;
 import com.hiddenpower.ludo.render.UiSkin;
 
 /**
@@ -57,30 +59,44 @@ public class ModeSelectScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer  = new ShapeRenderer();
         spriteBatch    = new SpriteBatch();
-        titleFont      = Fonts.generate(44, new Color(1f, 0.88f, 0.30f, 1f), true);
-        cardTitleFont  = Fonts.generate(28, new Color(0.96f, 0.94f, 1.00f, 1f), true);
-        cardDescFont   = Fonts.generate(14, new Color(0.70f, 0.68f, 0.80f, 1f), false);
-        backFont       = Fonts.generate(16, new Color(0.80f, 0.75f, 0.90f, 1f), false);
-        badgeFont      = Fonts.generate(12, new Color(0.82f, 0.80f, 0.90f, 1f), false);
-        iconFont       = Fonts.generate(36, new Color(1f, 0.88f, 0.30f, 1f), true);
         glyphLayout    = new GlyphLayout();
-
         screenWidth  = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
+        ScreenScale.update(screenWidth, screenHeight);
+        generateFonts();
         layout();
         initParticles();
         Gdx.input.setInputProcessor(this);
+        AudioManager.getInstance().playMenuMusic();
+    }
+
+    private void generateFonts() {
+        if (titleFont     != null) titleFont.dispose();
+        if (cardTitleFont != null) cardTitleFont.dispose();
+        if (cardDescFont  != null) cardDescFont.dispose();
+        if (backFont      != null) backFont.dispose();
+        if (badgeFont     != null) badgeFont.dispose();
+        if (iconFont      != null) iconFont.dispose();
+        titleFont     = Fonts.generate(ScreenScale.sp(44), new Color(1f, 0.88f, 0.30f, 1f), true);
+        cardTitleFont = Fonts.generate(ScreenScale.sp(28), new Color(0.96f, 0.94f, 1.00f, 1f), true);
+        cardDescFont  = Fonts.generate(ScreenScale.sp(14), new Color(0.70f, 0.68f, 0.80f, 1f), false);
+        backFont      = Fonts.generate(ScreenScale.sp(16), new Color(0.80f, 0.75f, 0.90f, 1f), false);
+        badgeFont     = Fonts.generate(ScreenScale.sp(12), new Color(0.82f, 0.80f, 0.90f, 1f), false);
+        iconFont      = Fonts.generate(ScreenScale.sp(36), new Color(1f, 0.88f, 0.30f, 1f), true);
     }
 
     private void layout() {
-        float cw = Math.min(420f, screenWidth * 0.80f);
-        float ch = 130f;
+        float cw = Math.min(ScreenScale.dp(420), screenWidth * 0.80f);
+        float ch = ScreenScale.dp(130);
         float cx = (screenWidth - cw) / 2f;
-        float cardGap = 24f;
+        float cardGap = ScreenScale.dp(24);
         float topAreaY = screenHeight * 0.42f;
         offX = cx; offY = topAreaY + ch / 2f + cardGap / 2f; offW = cw; offH = ch;
         onX  = cx; onY  = topAreaY - ch / 2f - cardGap / 2f; onW  = cw; onH  = ch;
-        backX = 16f; backY = screenHeight - 56f; backW = 90f; backH = 40f;
+        backX = ScreenScale.dp(16);
+        backY = screenHeight - ScreenScale.dp(56);
+        backW = ScreenScale.dp(90);
+        backH = ScreenScale.dp(40);
     }
 
     private void initParticles() {
@@ -269,6 +285,8 @@ public class ModeSelectScreen extends InputAdapter implements Screen {
     public void resize(int width, int height) {
         screenWidth  = width;
         screenHeight = height;
+        ScreenScale.update(width, height);
+        generateFonts();
         layout();
     }
 

@@ -11,9 +11,11 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.hiddenpower.ludo.HiddenPowersLudo;
+import com.hiddenpower.ludo.audio.AudioManager;
 import com.hiddenpower.ludo.model.PlayerColor;
 import com.hiddenpower.ludo.render.BoardRenderer;
 import com.hiddenpower.ludo.render.Fonts;
+import com.hiddenpower.ludo.render.ScreenScale;
 import com.hiddenpower.ludo.render.UiSkin;
 
 /**
@@ -69,23 +71,38 @@ public class GameSetupScreen extends InputAdapter implements Screen {
     public void show() {
         shapeRenderer = new ShapeRenderer();
         spriteBatch   = new SpriteBatch();
-        titleFont     = Fonts.generate(40, new Color(1f, 0.88f, 0.28f, 1f), true);
-        subtitleFont  = Fonts.generate(15, new Color(0.58f, 0.55f, 0.72f, 1f), false);
-        bigFont       = Fonts.generate(64, new Color(1f, 0.95f, 0.75f, 1f), true);
-        font          = Fonts.generate(22, new Color(0.92f, 0.90f, 0.95f, 1f), false);
-        smallFont     = Fonts.generate(13, new Color(0.65f, 0.62f, 0.78f, 1f), false);
-        backFont      = Fonts.generate(16, new Color(0.80f, 0.75f, 0.90f, 1f), false);
-        animalFont    = Fonts.generate(11, new Color(0.72f, 0.68f, 0.85f, 1f), false);
         glyphLayout   = new GlyphLayout();
         screenWidth  = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
+        ScreenScale.update(screenWidth, screenHeight);
+        generateFonts();
         layout();
         initParticles();
         Gdx.input.setInputProcessor(this);
+        AudioManager.getInstance().playMenuMusic();
+    }
+
+    private void generateFonts() {
+        if (titleFont   != null) titleFont.dispose();
+        if (subtitleFont!= null) subtitleFont.dispose();
+        if (bigFont     != null) bigFont.dispose();
+        if (font        != null) font.dispose();
+        if (smallFont   != null) smallFont.dispose();
+        if (backFont    != null) backFont.dispose();
+        if (animalFont  != null) animalFont.dispose();
+        titleFont    = Fonts.generate(ScreenScale.sp(40), new Color(1f, 0.88f, 0.28f, 1f), true);
+        subtitleFont = Fonts.generate(ScreenScale.sp(15), new Color(0.58f, 0.55f, 0.72f, 1f), false);
+        bigFont      = Fonts.generate(ScreenScale.sp(64), new Color(1f, 0.95f, 0.75f, 1f), true);
+        font         = Fonts.generate(ScreenScale.sp(22), new Color(0.92f, 0.90f, 0.95f, 1f), false);
+        smallFont    = Fonts.generate(ScreenScale.sp(13), new Color(0.65f, 0.62f, 0.78f, 1f), false);
+        backFont     = Fonts.generate(ScreenScale.sp(16), new Color(0.80f, 0.75f, 0.90f, 1f), false);
+        animalFont   = Fonts.generate(ScreenScale.sp(11), new Color(0.72f, 0.68f, 0.85f, 1f), false);
     }
 
     private void layout() {
-        float optW = 140f, optH = 180f, gap = 28f;
+        float optW = ScreenScale.dp(140);
+        float optH = ScreenScale.dp(180);
+        float gap  = ScreenScale.dp(28);
         float totalW = optW * 3 + gap * 2;
         float ox = (screenWidth - totalW) / 2f;
         float oy = screenHeight * 0.36f;
@@ -95,11 +112,14 @@ public class GameSetupScreen extends InputAdapter implements Screen {
             optionRects[i][2] = optW;
             optionRects[i][3] = optH;
         }
-        startW = Math.min(320f, screenWidth * 0.58f);
-        startH = 68f;
+        startW = Math.min(ScreenScale.dp(320), screenWidth * 0.58f);
+        startH = ScreenScale.dp(68);
         startX = (screenWidth - startW) / 2f;
         startY = screenHeight * 0.14f;
-        backX = 16f; backY = screenHeight - 56f; backW = 90f; backH = 40f;
+        backX = ScreenScale.dp(16);
+        backY = screenHeight - ScreenScale.dp(56);
+        backW = ScreenScale.dp(90);
+        backH = ScreenScale.dp(40);
     }
 
     private void initParticles() {
@@ -336,6 +356,8 @@ public class GameSetupScreen extends InputAdapter implements Screen {
     public void resize(int width, int height) {
         screenWidth  = width;
         screenHeight = height;
+        ScreenScale.update(width, height);
+        generateFonts();
         layout();
     }
 
