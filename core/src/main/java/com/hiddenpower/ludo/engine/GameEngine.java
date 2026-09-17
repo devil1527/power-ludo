@@ -371,14 +371,22 @@ public class GameEngine {
      * @return true if a bonus turn should be granted
      */
     public boolean shouldGrantBonusTurn(TurnState turn, CaptureResult captureResult) {
-        // Third consecutive 6 takes absolute precedence â€” no bonus regardless of capture
+        return shouldGrantBonusTurn(turn, captureResult, null);
+    }
+
+    public boolean shouldGrantBonusTurn(TurnState turn, CaptureResult captureResult, Piece lastMovedPiece) {
+        // Third consecutive 6 takes absolute precedence — no bonus regardless of capture
         if (isThirdConsecutiveSix(turn)) {
             return false;
         }
-        if (captureResult.isCaptureOccurred()) {
+        // Reaching Final Home grants an extra chance
+        if (lastMovedPiece != null && lastMovedPiece.getLocation().getType() == LocationType.FINAL_HOME) {
             return true;
         }
-        if (turn.getDiceResult() == 6) {
+        if (captureResult != null && captureResult.isCaptureOccurred()) {
+            return true;
+        }
+        if (turn != null && turn.getDiceResult() == 6) {
             return true;
         }
         return false;
@@ -435,7 +443,7 @@ public class GameEngine {
             }
         }
 
-        // After checking completions, if only 1 active player remains, end the match
+        // If only 1 active player remains, end the match
         List<Player> activePlayers = new ArrayList<>();
         for (Player player : state.getPlayers()) {
             if (!player.isEliminated()) {
@@ -443,15 +451,14 @@ public class GameEngine {
             }
         }
 
-        if (activePlayers.size() == 1) {
-            Player lastPlayer = activePlayers.get(0);
-            int lastRank = rankings.size() + 1;
-            lastPlayer.setRank(lastRank);
-            rankings.add(lastPlayer);
-            lastPlayer.setEliminated(true);
-            state.setMatchOver(true);
-        } else if (activePlayers.isEmpty()) {
-            // All players completed â€” match is over
+        if (activePlayers.size() <= 1) {
+            if (activePlayers.size() == 1) {
+                Player lastPlayer = activePlayers.get(0);
+                int lastRank = rankings.size() + 1;
+                lastPlayer.setRank(lastRank);
+                rankings.add(lastPlayer);
+                lastPlayer.setEliminated(true);
+            }
             state.setMatchOver(true);
         }
     }
@@ -463,6 +470,9 @@ public class GameEngine {
      * @return true if the match is over
      */
     public boolean isGameOver(GameState state) {
+        if (!state.isMatchOver()) {
+            checkAndUpdateRankings(state);
+        }
         return state.isMatchOver();
     }
 

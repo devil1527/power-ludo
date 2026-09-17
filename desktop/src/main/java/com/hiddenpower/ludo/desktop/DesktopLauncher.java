@@ -8,7 +8,7 @@ public class DesktopLauncher {
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setWindowedMode(800, 800);
-        config.setTitle("Hidden Powers Ludo");
+        config.setTitle("Power Ludo");
         config.setForegroundFPS(60);
         new Lwjgl3Application(new HiddenPowersLudo(), config);
     }

@@ -40,10 +40,8 @@ public class MoveValidator implements IMoveValidator {
         if (destination == null) {
             return false;
         }
-        // In standard Ludo, own pieces CAN share a cell (stacking/blocking).
-        // Self-occupation does NOT block movement.
-        // Self-occupation blocks the move: two of the same player pieces
-        // cannot occupy the same cell (spec Property 10).
+        // Self-occupation blocks the move: two of the same player's pieces
+        // cannot occupy the same cell on shared path or home lane
         if (isSelfOccupied(state, piece, destination)) {
             return false;
         }
@@ -68,7 +66,7 @@ public class MoveValidator implements IMoveValidator {
 
         switch (locType) {
             case STARTING_AREA:
-                return calculateFromStartingArea(piece, diceValue);
+                return calculateFromStartingArea(board, piece, diceValue);
             case SHARED_PATH:
                 return calculateFromSharedPath(board, piece, diceValue);
             case HOME_LANE:
@@ -83,15 +81,15 @@ public class MoveValidator implements IMoveValidator {
 
     /**
      * A piece in STARTING_AREA can only move out on a roll of 6.
-     * It enters the board at the player's entry cell.
+     * It enters the board at the player's entry cell according to the board topology.
      */
-    private PieceLocation calculateFromStartingArea(Piece piece, int diceValue) {
+    private PieceLocation calculateFromStartingArea(Board board, Piece piece, int diceValue) {
         if (diceValue != 6) {
             return null;
         }
         // Piece moves to player's entry cell on the shared path
         PlayerColor color = piece.getOwner();
-        int entryCell = getEntryPosition(color);
+        int entryCell = (board != null) ? board.getEntryPosition(color) : getEntryPosition(color);
         return new PieceLocation(LocationType.SHARED_PATH, entryCell);
     }
 
@@ -144,14 +142,16 @@ public class MoveValidator implements IMoveValidator {
         }
     }
 
-    /**
-     * Checks if the destination cell is already occupied by another piece from the same player.
-     */
     private boolean isSelfOccupied(GameState state, Piece movingPiece, PieceLocation destination) {
         // Multiple pieces may share FINAL_HOME; never block there.
         if (destination.getType() == LocationType.FINAL_HOME) {
             return false;
         }
+        // Exiting starting yard on a roll of 6 is never blocked by friendly pieces on the entry cell
+        if (movingPiece.getLocation().getType() == LocationType.STARTING_AREA) {
+            return false;
+        }
+
         PlayerColor owner = movingPiece.getOwner();
 
         // Find the player who owns this piece
@@ -164,11 +164,15 @@ public class MoveValidator implements IMoveValidator {
             if (otherPiece == movingPiece) {
                 continue;
             }
-            PieceLocation otherLocation = otherPiece.getLocation();
-            if (otherLocation.equals(destination)) {
+            // Pieces already in FINAL_HOME never block any cell
+            if (otherPiece.getLocation().getType() == LocationType.FINAL_HOME) {
+                continue;
+            }
+            if (otherPiece.getLocation().equals(destination)) {
                 return true;
             }
         }
+
         return false;
     }
 

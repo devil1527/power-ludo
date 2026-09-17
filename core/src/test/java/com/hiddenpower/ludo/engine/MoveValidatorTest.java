@@ -95,17 +95,17 @@ class MoveValidatorTest {
         }
 
         @Test
-        @DisplayName("Self-occupation blocks exit from starting area")
-        void selfOccupationBlocksExit() {
+        @DisplayName("Exit on 6 allowed even if friendly piece is at entry cell")
+        void exitOnSixAllowedWhenEntryOccupied() {
             Player red = createPlayer(PlayerColor.RED);
             GameState state = createGameState(red, createPlayer(PlayerColor.BLUE));
 
             // Place piece 0 at the entry cell
             red.getPieces()[0].setLocation(new PieceLocation(LocationType.SHARED_PATH, GameConfig.RED_ENTRY));
 
-            // Piece 1 tries to exit on 6 → should be blocked by piece 0
+            // Piece 1 in starting yard on roll of 6 must be allowed to exit
             Piece piece1 = red.getPieces()[1];
-            assertFalse(validator.isValidMove(state, piece1, 6));
+            assertTrue(validator.isValidMove(state, piece1, 6));
         }
     }
 

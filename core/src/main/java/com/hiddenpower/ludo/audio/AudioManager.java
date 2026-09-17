@@ -26,19 +26,26 @@ import com.hiddenpower.ludo.model.PlayerColor;
 public final class AudioManager {
 
     // ── Paths ──────────────────────────────────────────────────────────────────
-    private static final String MENU_MUSIC   = "audio/music/menu_music.wav";
-    private static final String GAME_MUSIC   = "audio/music/game_music.wav";
-    private static final String SFX_LION     = "audio/sfx/roar_lion.wav";
-    private static final String SFX_ELEPHANT = "audio/sfx/roar_elephant.wav";
-    private static final String SFX_EAGLE    = "audio/sfx/roar_eagle.wav";
-    private static final String SFX_HORSE    = "audio/sfx/roar_horse.wav";
-    private static final String SFX_DICE     = "audio/sfx/dice_roll.wav";
-    private static final String SFX_MOVE     = "audio/sfx/piece_move.wav";
-    private static final String SFX_VICTORY  = "audio/sfx/victory.wav";
+    private static final String MENU_MUSIC     = "audio/music/menu_music.wav";
+    private static final String GAME_MUSIC     = "audio/music/game_music.wav";
+    private static final String INTRO_MUSIC    = "audio/music/intro_music.wav";
+    private static final String SFX_DICE       = "audio/sfx/dice_roll.wav";
+    private static final String SFX_MOVE       = "audio/sfx/piece_move.wav";
+    private static final String SFX_CLICK      = "audio/sfx/button_click.wav";
+    private static final String SFX_HOVER      = "audio/sfx/button_hover.wav";
+    private static final String SFX_CAPTURE    = "audio/sfx/piece_capture.wav";
+    private static final String SFX_POWER      = "audio/sfx/power_activate.wav";
+    private static final String SFX_TURN       = "audio/sfx/turn_change.wav";
+    private static final String SFX_INVALID    = "audio/sfx/invalid_move.wav";
+    private static final String SFX_SAFE       = "audio/sfx/safe_zone.wav";
+    private static final String SFX_VICTORY    = "audio/sfx/victory.wav";
+    private static final String SFX_TIMER_WARN = "audio/sfx/timer_warning.wav";
+    private static final String SFX_TIMER_CRIT = "audio/sfx/timer_critical.wav";
 
     // ── Volume defaults ────────────────────────────────────────────────────────
-    private static final float DEFAULT_MUSIC_VOLUME = 0.55f;
-    private static final float DEFAULT_SFX_VOLUME   = 0.90f;
+    private static final float DEFAULT_MASTER_VOLUME = 1.00f;
+    private static final float DEFAULT_MUSIC_VOLUME  = 0.60f;
+    private static final float DEFAULT_SFX_VOLUME    = 0.85f;
 
     // ── Singleton ──────────────────────────────────────────────────────────────
     private static AudioManager instance;
@@ -51,18 +58,25 @@ public final class AudioManager {
     // ── Fields ─────────────────────────────────────────────────────────────────
     private Music menuMusic;
     private Music gameMusic;
+    private Music introMusic;
     private Music currentMusic;
 
-    private Sound roarLion;
-    private Sound roarElephant;
-    private Sound roarEagle;
-    private Sound roarHorse;
     private Sound diceRoll;
     private Sound pieceMove;
+    private Sound buttonClick;
+    private Sound buttonHover;
+    private Sound pieceCapture;
+    private Sound powerActivate;
+    private Sound turnChange;
+    private Sound invalidMove;
+    private Sound safeZone;
     private Sound victory;
+    private Sound timerWarning;
+    private Sound timerCritical;
 
-    private float musicVolume = DEFAULT_MUSIC_VOLUME;
-    private float sfxVolume   = DEFAULT_SFX_VOLUME;
+    private float masterVolume = DEFAULT_MASTER_VOLUME;
+    private float musicVolume  = DEFAULT_MUSIC_VOLUME;
+    private float sfxVolume    = DEFAULT_SFX_VOLUME;
     private boolean musicEnabled = true;
     private boolean sfxEnabled   = true;
 
@@ -73,21 +87,26 @@ public final class AudioManager {
     // ── Loading ────────────────────────────────────────────────────────────────
 
     /**
-     * Must be called once LibGDX is fully initialised (e.g. in {@code show()} of the first Screen).
-     * Safe to call multiple times — assets are only loaded once.
+     * Must be called once LibGDX is fully initialised. Safe to call multiple times.
      */
     public void load() {
         if (loaded) return;
         try {
-            menuMusic    = loadMusic(MENU_MUSIC);
-            gameMusic    = loadMusic(GAME_MUSIC);
-            roarLion     = loadSound(SFX_LION);
-            roarElephant = loadSound(SFX_ELEPHANT);
-            roarEagle    = loadSound(SFX_EAGLE);
-            roarHorse    = loadSound(SFX_HORSE);
-            diceRoll     = loadSound(SFX_DICE);
-            pieceMove    = loadSound(SFX_MOVE);
-            victory      = loadSound(SFX_VICTORY);
+            menuMusic     = loadMusic(MENU_MUSIC);
+            gameMusic     = loadMusic(GAME_MUSIC);
+            introMusic    = loadMusic(INTRO_MUSIC);
+            diceRoll      = loadSound(SFX_DICE);
+            pieceMove     = loadSound(SFX_MOVE);
+            buttonClick   = loadSound(SFX_CLICK);
+            buttonHover   = loadSound(SFX_HOVER);
+            pieceCapture  = loadSound(SFX_CAPTURE);
+            powerActivate = loadSound(SFX_POWER);
+            turnChange    = loadSound(SFX_TURN);
+            invalidMove   = loadSound(SFX_INVALID);
+            safeZone      = loadSound(SFX_SAFE);
+            victory       = loadSound(SFX_VICTORY);
+            timerWarning  = loadSound(SFX_TIMER_WARN);
+            timerCritical = loadSound(SFX_TIMER_CRIT);
             loaded = true;
         } catch (Exception e) {
             Gdx.app.error("AudioManager", "Failed to load audio: " + e.getMessage());
@@ -98,7 +117,7 @@ public final class AudioManager {
         try {
             Music m = Gdx.audio.newMusic(Gdx.files.internal(path));
             m.setLooping(true);
-            m.setVolume(musicVolume);
+            m.setVolume(getEffectiveMusicVolume());
             return m;
         } catch (Exception e) {
             Gdx.app.error("AudioManager", "Could not load music: " + path);
@@ -117,17 +136,18 @@ public final class AudioManager {
 
     // ── Music control ──────────────────────────────────────────────────────────
 
-    /** Plays the menu ambient loop, fading from any currently playing track. */
     public void playMenuMusic() {
         switchMusic(menuMusic);
     }
 
-    /** Plays the gameplay tension loop. */
     public void playGameMusic() {
         switchMusic(gameMusic);
     }
 
-    /** Stops whatever music is playing. */
+    public void playIntroMusic() {
+        switchMusic(introMusic);
+    }
+
     public void stopMusic() {
         if (currentMusic != null) {
             currentMusic.stop();
@@ -135,12 +155,10 @@ public final class AudioManager {
         }
     }
 
-    /** Pauses current music (e.g. when app is backgrounded). */
     public void pauseMusic() {
         if (currentMusic != null && currentMusic.isPlaying()) currentMusic.pause();
     }
 
-    /** Resumes paused music. */
     public void resumeMusic() {
         if (musicEnabled && currentMusic != null && !currentMusic.isPlaying()) currentMusic.play();
     }
@@ -150,56 +168,89 @@ public final class AudioManager {
         if (currentMusic != null && currentMusic == next && currentMusic.isPlaying()) return;
         if (currentMusic != null) currentMusic.stop();
         currentMusic = next;
-        currentMusic.setVolume(musicVolume);
+        currentMusic.setVolume(getEffectiveMusicVolume());
         currentMusic.play();
     }
 
     // ── SFX ───────────────────────────────────────────────────────────────────
 
-    /** Plays the roar sound for the given player colour. */
     public void playRoar(PlayerColor color) {
-        if (!sfxEnabled) return;
-        Sound roar = getRoarForColor(color);
-        if (roar != null) roar.play(sfxVolume);
+        // Animal audio is handled natively by AnimalVideoPlayer from the Gemini video files
     }
 
-    /** Plays dice roll sound. */
     public void playDiceRoll() {
         playSfx(diceRoll);
     }
 
-    /** Plays piece movement sound. */
     public void playPieceMove() {
         playSfx(pieceMove);
     }
 
-    /** Plays victory fanfare. */
+    public void playButtonClick() {
+        playSfx(buttonClick);
+    }
+
+    public void playButtonHover() {
+        playSfx(buttonHover);
+    }
+
+    public void playCapture() {
+        playSfx(pieceCapture);
+    }
+
+    public void playPowerActivate() {
+        playSfx(powerActivate);
+    }
+
+    public void playTurnChange() {
+        playSfx(turnChange);
+    }
+
+    public void playInvalidMove() {
+        playSfx(invalidMove);
+    }
+
+    public void playSafeZone() {
+        playSfx(safeZone);
+    }
+
     public void playVictory() {
         stopMusic();
         playSfx(victory);
     }
 
+    public void playTimerWarning() {
+        playSfx(timerWarning);
+    }
+
+    public void playTimerCritical() {
+        playSfx(timerCritical);
+    }
+
     private void playSfx(Sound s) {
         if (!sfxEnabled || s == null) return;
-        s.play(sfxVolume);
+        s.play(getEffectiveSfxVolume());
     }
 
-    private Sound getRoarForColor(PlayerColor color) {
-        if (color == null) return roarLion;
-        switch (color) {
-            case RED:    return roarLion;
-            case BLUE:   return roarElephant;
-            case GREEN:  return roarEagle;
-            case YELLOW: return roarHorse;
-            default:     return roarLion;
-        }
+    // ── Volume & Toggle Management ─────────────────────────────────────────────
+
+    public float getEffectiveMusicVolume() {
+        // Audio mixing hierarchy: background music softly underneath SFX
+        return musicEnabled ? masterVolume * musicVolume * 0.65f : 0f;
     }
 
-    // ── Volume / toggle ────────────────────────────────────────────────────────
+    public float getEffectiveSfxVolume() {
+        return sfxEnabled ? masterVolume * sfxVolume : 0f;
+    }
+
+    public void setMasterVolume(float v) {
+        masterVolume = Math.max(0, Math.min(1, v));
+        if (currentMusic != null) currentMusic.setVolume(getEffectiveMusicVolume());
+    }
 
     public void setMusicVolume(float v) {
         musicVolume = Math.max(0, Math.min(1, v));
-        if (currentMusic != null) currentMusic.setVolume(musicVolume);
+        if (currentMusic != null) currentMusic.setVolume(getEffectiveMusicVolume());
     }
 
     public void setSfxVolume(float v) {
@@ -208,17 +259,24 @@ public final class AudioManager {
 
     public void setMusicEnabled(boolean enabled) {
         musicEnabled = enabled;
-        if (!enabled) stopMusic();
+        if (!enabled) {
+            stopMusic();
+        } else if (currentMusic != null) {
+            currentMusic.setVolume(getEffectiveMusicVolume());
+            if (!currentMusic.isPlaying()) currentMusic.play();
+        }
     }
 
     public void setSfxEnabled(boolean enabled) {
         sfxEnabled = enabled;
     }
 
+    public float getMasterVolume()   { return masterVolume; }
     public float getMusicVolume()    { return musicVolume; }
     public float getSfxVolume()      { return sfxVolume; }
     public boolean isMusicEnabled()  { return musicEnabled; }
     public boolean isSfxEnabled()    { return sfxEnabled; }
+    public boolean isMuted()         { return !musicEnabled && !sfxEnabled; }
 
     // ── Lifecycle ──────────────────────────────────────────────────────────────
 
@@ -226,13 +284,19 @@ public final class AudioManager {
         stopMusic();
         disposeMusic(menuMusic);
         disposeMusic(gameMusic);
-        disposeSound(roarLion);
-        disposeSound(roarElephant);
-        disposeSound(roarEagle);
-        disposeSound(roarHorse);
+        disposeMusic(introMusic);
         disposeSound(diceRoll);
         disposeSound(pieceMove);
+        disposeSound(buttonClick);
+        disposeSound(buttonHover);
+        disposeSound(pieceCapture);
+        disposeSound(powerActivate);
+        disposeSound(turnChange);
+        disposeSound(invalidMove);
+        disposeSound(safeZone);
         disposeSound(victory);
+        disposeSound(timerWarning);
+        disposeSound(timerCritical);
         loaded = false;
         instance = null;
     }

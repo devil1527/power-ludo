@@ -46,6 +46,10 @@ public class HiddenPowersLudo extends Game {
         }
     }
 
+    public List<PowerDefinition> getLoadedPowers() {
+        return loadedPowers != null ? loadedPowers : java.util.Collections.emptyList();
+    }
+
     public void showMainMenu() {
         setScreen(new MainMenuScreen(this));
     }
@@ -55,23 +59,57 @@ public class HiddenPowersLudo extends Game {
         setScreen(new ModeSelectScreen(this));
     }
 
-    /** Shows the player-count setup screen. */
+    /** Shows the player-count setup screen (default pass & play). */
     public void showGameSetup() {
-        setScreen(new GameSetupScreen(this));
+        showGameSetup(false);
+    }
+
+    /** Shows game setup with solo or pass & play mode. */
+    public void showGameSetup(boolean soloMode) {
+        setScreen(new GameSetupScreen(this, soloMode));
+    }
+
+    public void showSettings(com.badlogic.gdx.Screen returnScreen) {
+        setScreen(new com.hiddenpower.ludo.screen.SettingsScreen(this, returnScreen));
+    }
+
+    public void showHowToPlay(com.badlogic.gdx.Screen returnScreen) {
+        setScreen(new com.hiddenpower.ludo.screen.HowToPlayScreen(this, returnScreen, loadedPowers));
+    }
+
+    public void showAbout() {
+        setScreen(new com.hiddenpower.ludo.screen.AboutScreen(this));
     }
 
     public void startPowerSelection(int playerCount) {
         EventBus eventBus = new EventBus();
         GameEngine engine = new GameEngine(new RandomDiceRoller(), new MoveValidator(), eventBus);
         final GameState gameState = engine.initializeSession(playerCount);
+        startPowerSelection(gameState.getPlayers(), gameState);
+    }
+
+    public void startPowerSelection(final List<Player> configuredPlayers) {
+        startPowerSelection(configuredPlayers, com.hiddenpower.ludo.config.BoardCornerConfig.createForPlayers(configuredPlayers));
+    }
+
+    public void startPowerSelection(final List<Player> configuredPlayers, final com.hiddenpower.ludo.config.BoardCornerConfig cornerConfig) {
+        com.hiddenpower.ludo.config.BoardCornerConfig cfg = (cornerConfig != null)
+                ? cornerConfig
+                : com.hiddenpower.ludo.config.BoardCornerConfig.createForPlayers(configuredPlayers);
+        com.hiddenpower.ludo.model.Board board = new com.hiddenpower.ludo.model.Board(cfg);
+        final GameState gameState = new GameState(board, configuredPlayers);
+        startPowerSelection(configuredPlayers, gameState);
+    }
+
+    private void startPowerSelection(final List<Player> players, final GameState gameState) {
         if (loadedPowers == null || loadedPowers.isEmpty()) {
             startGame(gameState);
             return;
         }
-        PowerSelectionScreen selection = new PowerSelectionScreen(loadedPowers, gameState.getPlayers());
+        PowerSelectionScreen selection = new PowerSelectionScreen(loadedPowers, players);
         selection.setSelectionCompleteListener(new PowerSelectionScreen.SelectionCompleteListener() {
             @Override
-            public void onAllPlayersSelected(List<Player> players) {
+            public void onAllPlayersSelected(List<Player> selectedPlayers) {
                 startGame(gameState);
             }
         });
@@ -96,6 +134,14 @@ public class HiddenPowersLudo extends Game {
     }
 
     public void showVictory(List<Player> rankings) {
-        setScreen(new VictoryScreen(this, rankings));
+        setScreen(new VictoryScreen(this, rankings, null));
+    }
+
+    public void showVictory(List<Player> rankings, GameState state) {
+        setScreen(new VictoryScreen(this, rankings, state));
+    }
+
+    public void exitGame() {
+        Gdx.app.exit();
     }
 }

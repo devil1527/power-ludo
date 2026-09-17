@@ -1,5 +1,6 @@
 package com.hiddenpower.ludo.model;
 
+import com.hiddenpower.ludo.config.BoardCornerConfig;
 import com.hiddenpower.ludo.config.GameConfig;
 
 import java.util.Collections;
@@ -42,23 +43,22 @@ public class Board {
     private final Map<PlayerColor, Integer> entryPositions;
     // The shared-path cell index after which a player enters their home lane
     private final Map<PlayerColor, Integer> homeLaneEntries;
+    private BoardCornerConfig cornerConfig;
 
     public Board() {
+        this(com.hiddenpower.ludo.config.BoardCornerConfig.createDefault());
+    }
+
+    public Board(BoardCornerConfig cornerConfig) {
         this.safeCellIndices = Collections.unmodifiableSet(new HashSet<>(GameConfig.SAFE_CELL_INDICES));
-
-        // Initialize entry positions
         this.entryPositions = new EnumMap<>(PlayerColor.class);
-        entryPositions.put(PlayerColor.RED, GameConfig.RED_ENTRY);
-        entryPositions.put(PlayerColor.BLUE, GameConfig.BLUE_ENTRY);
-        entryPositions.put(PlayerColor.GREEN, GameConfig.GREEN_ENTRY);
-        entryPositions.put(PlayerColor.YELLOW, GameConfig.YELLOW_ENTRY);
-
-        // Initialize home lane entry cells
         this.homeLaneEntries = new EnumMap<>(PlayerColor.class);
-        homeLaneEntries.put(PlayerColor.RED, GameConfig.RED_HOME_LANE_ENTRY);
-        homeLaneEntries.put(PlayerColor.BLUE, GameConfig.BLUE_HOME_LANE_ENTRY);
-        homeLaneEntries.put(PlayerColor.GREEN, GameConfig.GREEN_HOME_LANE_ENTRY);
-        homeLaneEntries.put(PlayerColor.YELLOW, GameConfig.YELLOW_HOME_LANE_ENTRY);
+
+        this.cornerConfig = cornerConfig != null ? cornerConfig : com.hiddenpower.ludo.config.BoardCornerConfig.createDefault();
+        for (PlayerColor color : PlayerColor.values()) {
+            entryPositions.put(color, this.cornerConfig.getEntryPosition(color));
+            homeLaneEntries.put(color, this.cornerConfig.getHomeLaneEntry(color));
+        }
 
         // Build shared path (52 cells)
         this.sharedPath = new Cell[GameConfig.SHARED_PATH_SIZE];
@@ -193,5 +193,18 @@ public class Board {
         int currentDistance = getDistanceFromPlayerEntry(color, currentCell);
         int remaining = HOME_LANE_ENTRY_DISTANCE - currentDistance;
         return Math.max(0, remaining);
+    }
+
+    public BoardCornerConfig getCornerConfig() {
+        return cornerConfig;
+    }
+
+    public void setCornerConfig(BoardCornerConfig config) {
+        if (config == null) return;
+        this.cornerConfig = config;
+        for (PlayerColor color : PlayerColor.values()) {
+            entryPositions.put(color, this.cornerConfig.getEntryPosition(color));
+            homeLaneEntries.put(color, this.cornerConfig.getHomeLaneEntry(color));
+        }
     }
 }

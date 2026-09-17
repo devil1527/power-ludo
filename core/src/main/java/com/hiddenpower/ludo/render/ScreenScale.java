@@ -1,62 +1,115 @@
 package com.hiddenpower.ludo.render;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.viewport.FitViewport;
+
 /**
- * Central screen-scale utility.
+ * Responsive layout system — the LibGDX equivalent of CSS media queries.
  *
- * <p>All UI sizes in this game were originally tuned for an 800×800 virtual canvas.
- * On real phones the physical pixel dimensions vary wildly (720×1280, 1080×2400, etc.).
- * This class computes a single {@code scale} factor that screens and renderers multiply
- * against every hardcoded size, keeping the layout proportional on every device.</p>
+ * <h3>How it works</h3>
+ * <p>A fixed <em>virtual canvas</em> of {@value #VW} × {@value #VH} units is defined.
+ * Every screen renders into this canvas using percentages of the virtual width/height
+ * (equivalent to CSS {@code %}, {@code vw}, {@code vh} units).
+ * A {@link FitViewport} then automatically scales and letterboxes that canvas to fit
+ * <em>any</em> physical device screen — no hardcoded pixel values anywhere.</p>
  *
- * <p>The reference dimension is 480 dp (the short side of a "normal" phone).
- * Using the <em>shorter</em> side of the screen means portrait phones scale up while
- * wide desktop windows don't over-inflate the UI.</p>
- *
- * <h3>Usage</h3>
+ * <h3>Usage (equivalent CSS shown in comments)</h3>
  * <pre>{@code
- * // In show() and resize():
- * ScreenScale.update(width, height);
+ * // In show():
+ * camera   = ScreenScale.newCamera();
+ * viewport = ScreenScale.newViewport(camera);
  *
- * // When sizing anything:
- * float btnH = ScreenScale.dp(68);   // 68 "virtual dp" → real pixels
- * int  fontSize = ScreenScale.sp(40); // 40 "virtual sp" → real pixels
+ * // In render():
+ * viewport.apply();
+ * shapeRenderer.setProjectionMatrix(camera.combined);
+ * spriteBatch.setProjectionMatrix(camera.combined);
+ *
+ * // In resize():
+ * viewport.update(width, height, true);
+ *
+ * // Sizing (like CSS vw / vh):
+ * float btnW = VW * 0.65f;    // 65vw
+ * float btnH = VH * 0.085f;   // 8.5vh
+ *
+ * // Fonts (like CSS font-size: 12vw):
+ * BitmapFont title = ScreenScale.font(VW * 0.12f, color, true);
+ *
+ * // Touch input — replaces the broken "float worldY = screenHeight - screenY":
+ * Vector3 t = ScreenScale.unproject(viewport, screenX, screenY);
+ * if (t.x >= btnX && t.x <= btnX + btnW && t.y >= btnY && t.y <= btnY + btnH) { ... }
  * }</pre>
  */
 public final class ScreenScale {
 
-    /** Reference short-side in virtual pixels (matches the original 800px canvas at ~1.67× density). */
-    private static final float REFERENCE = 480f;
+    // ── Virtual canvas (portrait phone baseline) ───────────────────────────────
+    /** Virtual screen width — equivalent to CSS {@code 100vw}. */
+    public static final float VW = 480f;
+    /** Virtual screen height — equivalent to CSS {@code 100vh}. */
+    public static final float VH = 800f;
 
-    /** Computed scale factor; 1.0 on a 480-px-short screen, >1 on larger screens. */
-    private static float scale = 1f;
+    private ScreenScale() {}
 
-    private ScreenScale() { }
+    // ── Viewport factory ───────────────────────────────────────────────────────
 
-    /**
-     * Must be called whenever the screen size is known or changes
-     * (typically in {@code show()} and {@code resize()}).
-     */
-    public static void update(int screenWidth, int screenHeight) {
-        float shortSide = Math.min(screenWidth, screenHeight);
-        scale = shortSide / REFERENCE;
-    }
-
-    /** Returns the current scale factor. */
-    public static float getScale() { return scale; }
-
-    /**
-     * Converts a layout dimension given in "virtual dp" to real screen pixels.
-     * Use for widths, heights, gaps, radii, etc.
-     */
-    public static float dp(float virtualDp) {
-        return virtualDp * scale;
+    /** Creates a new orthographic camera centred on the virtual canvas. */
+    public static OrthographicCamera newCamera() {
+        OrthographicCamera cam = new OrthographicCamera();
+        cam.setToOrtho(false, VW, VH);
+        return cam;
     }
 
     /**
-     * Converts a font size given in "virtual sp" to a rounded integer pixel size
-     * suitable for {@link Fonts#generate(int, com.badlogic.gdx.graphics.Color, boolean)}.
+     * Creates a {@link FitViewport} that maps the virtual canvas onto any physical
+     * screen, letterboxing only if necessary (equivalent to CSS {@code aspect-ratio}).
      */
-    public static int sp(float virtualSp) {
-        return Math.max(8, Math.round(virtualSp * scale));
+    public static FitViewport newViewport(OrthographicCamera camera) {
+        return new FitViewport(VW, VH, camera);
     }
+
+    // ── Font generation ────────────────────────────────────────────────────────
+
+    /**
+     * Generates a {@link BitmapFont} that appears at {@code virtualSize} units on the
+     * virtual canvas.  The underlying texture is generated at the actual physical pixel
+     * size for crisp rendering on every DPI — equivalent to CSS {@code font-size} in
+     * {@code vw} with high-DPI support.
+     *
+     * @param virtualSize  size in virtual pixels (e.g. {@code VW * 0.12f} ≈ 57 units)
+     * @param color        font colour
+     * @param border       whether to add a dark stroke border
+     */
+    public static BitmapFont font(float virtualSize, Color color, boolean border) {
+        // Scale up to physical pixels so the texture is sharp, then scale back down
+        // so it renders at exactly `virtualSize` world units.
+        float physicalScale = Gdx.graphics.getWidth() / VW;
+        int   physicalPx    = Math.max(8, Math.round(virtualSize * physicalScale));
+        BitmapFont f = Fonts.generate(physicalPx, color, border);
+        f.getData().setScale(1f / physicalScale);
+        return f;
+    }
+
+    // ── Touch coordinate conversion ────────────────────────────────────────────
+
+    /**
+     * Converts a raw Android/desktop touch coordinate (physical pixels, Y=0 at top)
+     * to virtual canvas coordinates (Y=0 at bottom) — replaces every occurrence of
+     * {@code float worldY = screenHeight - screenY} in the old code.
+     */
+    public static Vector3 unproject(FitViewport viewport, int screenX, int screenY) {
+        Vector3 v = new Vector3(screenX, screenY, 0f);
+        viewport.unproject(v);
+        return v;
+    }
+
+    // ── Legacy stubs (kept so existing call-sites still compile) ──────────────
+    /** @deprecated Use {@code VW * fraction} instead. */
+    @Deprecated public static void  update(int w, int h) {}
+    /** @deprecated Use {@code VW * fraction} or {@code VH * fraction} instead. */
+    @Deprecated public static float dp(float v) { return v; }
+    /** @deprecated Use {@link #font(float, Color, boolean)} instead. */
+    @Deprecated public static int   sp(float v) { return (int) v; }
 }

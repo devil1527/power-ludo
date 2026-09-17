@@ -26,3 +26,8 @@ jar {
 }
 
 sourceSets.main.resources.srcDirs += ["${project.rootDir}/core/src/main/resources"]
+
+run {
+    workingDir = "${project.rootDir}/core/src/main/resources"
+    ignoreExitValue = true
+}

@@ -15,8 +15,8 @@ import java.util.List;
  * to game actions.
  * <p>
  * Game actions:
- * - Click on dice area → roll dice
- * - Click on a movable piece → select that piece for movement
+ * - Click on dice area -> roll dice
+ * - Click on a movable piece -> select that piece for movement
  * <p>
  * Mobile-friendly: 28px hit radius for pieces, generous dice hit area.
  */
@@ -73,13 +73,13 @@ public class UnifiedInputHandler extends InputAdapter {
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         if (!inputEnabled || callback == null) return false;
-        if (preProcessor != null && preProcessor.onTouch((float) screenX, (float) (screenHeight - screenY))) {
+
+        float worldX = screenX;
+        float worldY = screenY;
+
+        if (preProcessor != null && preProcessor.onTouch(worldX, worldY)) {
             return true;
         }
-
-        // LibGDX screen coordinates have Y=0 at top, convert to world Y=0 at bottom
-        float worldX = screenX;
-        float worldY = screenHeight - screenY;
 
         // Check dice click first (large target)
         if (isDiceClicked(worldX, worldY)) {
@@ -105,22 +105,38 @@ public class UnifiedInputHandler extends InputAdapter {
                 && worldY >= bounds[1] && worldY <= bounds[1] + bounds[3];
     }
 
+    private com.hiddenpower.ludo.render.PieceRenderer pieceRenderer;
+
+    public void setPieceRenderer(com.hiddenpower.ludo.render.PieceRenderer pieceRenderer) {
+        this.pieceRenderer = pieceRenderer;
+    }
+
     private Piece findClickedPiece(float worldX, float worldY) {
-        if (selectablePieces == null) return null;
+        if (selectablePieces == null || selectablePieces.isEmpty()) return null;
+
+        float hitRadius = Math.max(30f, boardRenderer.getCellSize() * 0.50f);
+        Piece closestPiece = null;
+        float minDst = Float.MAX_VALUE;
 
         for (Piece piece : selectablePieces) {
             Vector2 pos = getPiecePosition(piece);
             if (pos == null) continue;
 
             float dist = Vector2.dst(worldX, worldY, pos.x, pos.y);
-            if (dist <= PIECE_HIT_RADIUS) {
-                return piece;
+            if (dist <= hitRadius && dist < minDst) {
+                minDst = dist;
+                closestPiece = piece;
             }
         }
-        return null;
+        return closestPiece;
     }
 
     private Vector2 getPiecePosition(Piece piece) {
+        if (pieceRenderer != null) {
+            Vector2 screenPos = pieceRenderer.getPieceScreenPosition(piece, gameState);
+            if (screenPos != null) return screenPos;
+        }
+
         int cellSize = boardRenderer.getCellSize();
         PlayerColor color = piece.getOwner();
 
@@ -136,6 +152,10 @@ public class UnifiedInputHandler extends InputAdapter {
             case HOME_LANE:
                 Vector2 lanePos = boardRenderer.getHomeLanePosition(color, piece.getLocation().getCellIndex());
                 return new Vector2(lanePos.x + cellSize / 2f, lanePos.y + cellSize / 2f);
+
+            case FINAL_HOME:
+                Vector2 homePos = boardRenderer.getFinalHomeCenter(color);
+                return homePos != null ? new Vector2(homePos.x, homePos.y) : null;
 
             default:
                 return null;

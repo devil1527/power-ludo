@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.hiddenpower.ludo.model.GameState;
+import com.hiddenpower.ludo.model.LocationType;
 import com.hiddenpower.ludo.model.Piece;
 import com.hiddenpower.ludo.model.PieceLocation;
 import com.hiddenpower.ludo.model.Player;
@@ -19,12 +20,19 @@ import java.util.List;
  */
 public class PieceRenderer {
 
-    private static final float PIECE_RADIUS = 18f;
-    private static final float HIGHLIGHT_RADIUS = 22f;
-    private static final float STACKING_OFFSET = 14f;
-    private static final float ANIMATION_SPEED_PER_CELL_MS = 150f;
-
     private final BoardRenderer boardRenderer;
+
+    public float getBasePieceRadius() {
+        return Math.max(8f, boardRenderer.getCellSize() * 0.28f);
+    }
+
+    public float getHighlightRadius() {
+        return Math.max(10f, boardRenderer.getCellSize() * 0.35f);
+    }
+
+    public float getStackingOffset() {
+        return Math.max(4f, boardRenderer.getCellSize() * 0.18f);
+    }
 
     // Animation state
     private boolean animating;
@@ -35,6 +43,18 @@ public class PieceRenderer {
     private float animProgress;
     private float animDuration;
     private float pulseTimer = 0f;
+
+    // Capture VFX
+    private static final int CAPTURE_PARTICLES = 24;
+    private boolean captureActive = false;
+    private float captureTimer = 0f;
+    private static final float CAPTURE_DURATION = 0.55f;
+    private float captureCenterX, captureCenterY;
+    private PlayerColor captureColor;
+    private final float[] capVx = new float[CAPTURE_PARTICLES];
+    private final float[] capVy = new float[CAPTURE_PARTICLES];
+    private final float[] capX  = new float[CAPTURE_PARTICLES];
+    private final float[] capY  = new float[CAPTURE_PARTICLES];
 
     public PieceRenderer(BoardRenderer boardRenderer) {
         this.boardRenderer = boardRenderer;
@@ -48,11 +68,44 @@ public class PieceRenderer {
         this.animStart = new Vector2(from);
         this.animEnd = new Vector2(to);
         this.animProgress = 0f;
-        this.animDuration = Math.max(0.1f, cellCount * ANIMATION_SPEED_PER_CELL_MS / 1000f);
+        this.animDuration = Math.max(0.12f, (150f * cellCount) / 1000f);
+    }
+
+    public void triggerCaptureVfx(Vector2 pos, PlayerColor color) {
+        if (pos == null) return;
+        this.captureActive = true;
+        this.captureTimer = CAPTURE_DURATION;
+        this.captureCenterX = pos.x;
+        this.captureCenterY = pos.y;
+        this.captureColor = color;
+
+        for (int i = 0; i < CAPTURE_PARTICLES; i++) {
+            capX[i] = captureCenterX;
+            capY[i] = captureCenterY;
+            float angle = i * (360f / CAPTURE_PARTICLES) + MathUtils.random(-15f, 15f);
+            float spd = MathUtils.random(80f, 220f);
+            capVx[i] = MathUtils.cosDeg(angle) * spd;
+            capVy[i] = MathUtils.sinDeg(angle) * spd;
+        }
     }
 
     public boolean update(float deltaTime) {
         pulseTimer += deltaTime;
+
+        if (captureActive) {
+            captureTimer -= deltaTime;
+            if (captureTimer <= 0f) {
+                captureActive = false;
+            } else {
+                for (int i = 0; i < CAPTURE_PARTICLES; i++) {
+                    capX[i] += capVx[i] * deltaTime;
+                    capY[i] += capVy[i] * deltaTime;
+                    capVx[i] *= 0.94f;
+                    capVy[i] *= 0.94f;
+                }
+            }
+        }
+
         if (!animating) return false;
         animProgress += deltaTime / animDuration;
         if (animProgress >= 1f) {
@@ -73,16 +126,63 @@ public class PieceRenderer {
                 Vector2 pos = getPieceScreenPosition(piece, state);
                 if (pos == null) continue;
                 boolean isMovable = movablePieces != null && movablePieces.contains(piece);
-                drawPiece(sr, pos, color, isMovable);
+                int count = countPiecesAtLocation(piece.getLocation(), state);
+                float scale = (piece.getLocation().getType() == LocationType.FINAL_HOME) ? 0.76f : (count > 1 ? 0.84f : 1.0f);
+                drawPiece(sr, pos, color, isMovable, scale);
             }
         }
         if (animating) {
             Vector2 cur = new Vector2();
             cur.x = animStart.x + (animEnd.x - animStart.x) * animProgress;
             cur.y = animStart.y + (animEnd.y - animStart.y) * animProgress;
-            drawPiece(sr, cur, animatingColor, false);
+            // Add a natural arc hop bounce
+            float hopArc = MathUtils.sin(animProgress * MathUtils.PI) * (boardRenderer.getCellSize() * 0.45f);
+            cur.y += hopArc;
+
+            // Draw landing shadow underneath hopping piece
+            sr.setColor(new Color(0f, 0f, 0f, 0.25f * (1f - hopArc / 30f)));
+            sr.circle(cur.x, animStart.y + (animEnd.y - animStart.y) * animProgress, getBasePieceRadius() * 0.8f);
+
+            drawPiece(sr, cur, animatingColor, false, 1.05f);
         }
+
+        // Render Capture VFX
+        if (captureActive) {
+            float progress = 1f - (captureTimer / CAPTURE_DURATION);
+            float alpha = 1f - progress;
+            Color cc = captureColor != null ? BoardRenderer.getPlayerColor(captureColor) : new Color(1f, 0.84f, 0.22f, 1f);
+
+            // Expanding shockwave circle
+            float waveR = progress * 65f;
+            sr.setColor(new Color(cc.r, cc.g, cc.b, alpha * 0.6f));
+            sr.circle(captureCenterX, captureCenterY, waveR);
+            sr.setColor(new Color(1f, 1f, 1f, alpha * 0.8f));
+            sr.circle(captureCenterX, captureCenterY, Math.max(0, waveR - 6f));
+
+            // Radial blast sparks
+            for (int i = 0; i < CAPTURE_PARTICLES; i++) {
+                float pSize = Math.max(1.5f, 4.5f * alpha);
+                sr.setColor(new Color(cc.r, cc.g, cc.b, alpha));
+                sr.circle(capX[i], capY[i], pSize);
+                sr.setColor(new Color(1f, 1f, 1f, alpha * 0.7f));
+                sr.circle(capX[i], capY[i], pSize * 0.5f);
+            }
+        }
+
         sr.end();
+    }
+
+    private int countPiecesAtLocation(PieceLocation loc, GameState state) {
+        if (state == null || loc == null) return 1;
+        int count = 0;
+        for (Player p : state.getPlayers()) {
+            for (Piece piece : p.getPieces()) {
+                if (piece.getLocation().equals(loc)) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     public Vector2 getPieceScreenPosition(Piece piece, GameState state) {
@@ -100,17 +200,20 @@ public class PieceRenderer {
                 return applyStackingOffset(pos, piece, state);
             case HOME_LANE:
                 base = boardRenderer.getHomeLanePosition(color, loc.getCellIndex());
-                return new Vector2(base.x + cs / 2f, base.y + cs / 2f);
+                Vector2 lanePos = new Vector2(base.x + cs / 2f, base.y + cs / 2f);
+                return applyStackingOffset(lanePos, piece, state);
             case FINAL_HOME:
-                base = boardRenderer.getHomeLanePosition(color, 5);
-                float ox = (piece.getId() % 2) * 20 - 10;
-                float oy = (piece.getId() / 2) * 20 - 10;
-                return new Vector2(base.x + cs / 2f + ox, base.y + cs / 2f + oy);
+                Vector2 homeCenter = boardRenderer.getFinalHomeCenter(color);
+                float spacing = cs * 0.20f;
+                float ox = ((piece.getId() % 2) == 0 ? -1f : 1f) * spacing;
+                float oy = ((piece.getId() / 2) == 0 ? -1f : 1f) * spacing;
+                return new Vector2(homeCenter.x + ox, homeCenter.y + oy);
             default: return null;
         }
     }
 
     private Vector2 applyStackingOffset(Vector2 pos, Piece piece, GameState state) {
+        if (state == null) return pos;
         PieceLocation loc = piece.getLocation();
         int idx = 0, total = 0;
         for (Player p : state.getPlayers()) {
@@ -122,23 +225,28 @@ public class PieceRenderer {
             }
         }
         if (total <= 1) return pos;
-        float angle = (float) (idx * 2 * Math.PI / total);
-        return new Vector2(pos.x + STACKING_OFFSET * MathUtils.cos(angle),
-                           pos.y + STACKING_OFFSET * MathUtils.sin(angle));
+        float offset = getStackingOffset();
+        float angle = (float) (idx * 2 * Math.PI / total) + (float) (Math.PI / 4.0);
+        return new Vector2(pos.x + offset * MathUtils.cos(angle),
+                           pos.y + offset * MathUtils.sin(angle));
     }
 
     // ========== 3D Piece Drawing ==========
 
     private void drawPiece(ShapeRenderer sr, Vector2 pos, PlayerColor color, boolean highlighted) {
-        float r = highlighted ? HIGHLIGHT_RADIUS : PIECE_RADIUS;
+        drawPiece(sr, pos, color, highlighted, 1.0f);
+    }
+
+    private void drawPiece(ShapeRenderer sr, Vector2 pos, PlayerColor color, boolean highlighted, float scale) {
+        float r = (highlighted ? getHighlightRadius() : getBasePieceRadius()) * scale;
 
         // Movable glow — pulsing golden halo
         if (highlighted) {
             float pulse = 0.5f + 0.5f * MathUtils.sin(pulseTimer * 4f);
             sr.setColor(new Color(1f, 0.90f, 0.3f, 0.18f + pulse * 0.15f));
-            sr.circle(pos.x, pos.y, r + 9f + pulse * 4f);
+            sr.circle(pos.x, pos.y, r + 7f + pulse * 3f);
             sr.setColor(new Color(1f, 1f, 0.6f, 0.30f + pulse * 0.18f));
-            sr.circle(pos.x, pos.y, r + 5f + pulse * 2f);
+            sr.circle(pos.x, pos.y, r + 4f + pulse * 2f);
             sr.setColor(new Color(1f, 1f, 1f, 0.50f));
             sr.circle(pos.x, pos.y, r + 2f);
         }

@@ -3,6 +3,7 @@ package com.hiddenpower.ludo.render;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
+import com.hiddenpower.ludo.config.BoardCornerConfig;
 import com.hiddenpower.ludo.config.GameConfig;
 import com.hiddenpower.ludo.model.PlayerColor;
 
@@ -22,6 +23,13 @@ public class BoardRenderer {
     private float cellSize;
 
     private static final int GRID_CELLS = 15;
+
+    // Corner configuration (decouples player colors from physical board corners)
+    private BoardCornerConfig cornerConfig = BoardCornerConfig.createDefault();
+
+    // Raw physical corner caches
+    private final Vector2[][] rawCornerHomeLanes = new Vector2[4][6];
+    private final Vector2[][] rawCornerStartingAreas = new Vector2[4][4];
 
     // Pre-calculated screen positions for the 52 shared path cells
     private final Vector2[] sharedPathPositions = new Vector2[52];
@@ -63,6 +71,21 @@ public class BoardRenderer {
         calculateStartingAreaPositions();
     }
 
+    public void recalculateLayout(int screenWidth, int screenHeight, BoardCornerConfig config) {
+        this.cornerConfig = config != null ? config : BoardCornerConfig.createDefault();
+        recalculateLayout(screenWidth, screenHeight);
+    }
+
+    public void setCornerConfig(BoardCornerConfig config) {
+        this.cornerConfig = config != null ? config : BoardCornerConfig.createDefault();
+        calculateHomeLanePositions();
+        calculateStartingAreaPositions();
+    }
+
+    public BoardCornerConfig getCornerConfig() {
+        return cornerConfig;
+    }
+
     // ========== Public API (preserved) ==========
 
     /**
@@ -91,6 +114,24 @@ public class BoardRenderer {
      */
     public int getCellSize() {
         return (int) cellSize;
+    }
+
+    /**
+     * Returns the center coordinate of the Final Home triangular destination for the given color.
+     */
+    public Vector2 getFinalHomeCenter(PlayerColor color) {
+        if (boardCenter == null) return new Vector2(boardX + boardSize / 2f, boardY + boardSize / 2f);
+        float cx = boardCenter.x;
+        float cy = boardCenter.y;
+        float halfSize = 1.5f * cellSize;
+        int corner = cornerConfig != null ? cornerConfig.getCornerForColor(color) : color.ordinal();
+        switch (corner) {
+            case 0: return new Vector2(cx, cy - halfSize * 0.50f); // Bottom triangle
+            case 1: return new Vector2(cx - halfSize * 0.50f, cy); // Left triangle
+            case 2: return new Vector2(cx, cy + halfSize * 0.50f); // Top triangle
+            case 3: return new Vector2(cx + halfSize * 0.50f, cy); // Right triangle
+            default: return new Vector2(cx, cy);
+        }
     }
 
     /**
@@ -171,22 +212,23 @@ public class BoardRenderer {
         // Each quadrant: colored area with inner pattern
         float quadSize = 6 * cellSize;
 
-        // Red - bottom-left
-        drawQuadrant(shapeRenderer, boardX, boardY, quadSize, PlayerColor.RED);
-        // Yellow - bottom-right
-        drawQuadrant(shapeRenderer, boardX + 9 * cellSize, boardY, quadSize, PlayerColor.YELLOW);
-        // Green - top-right
-        drawQuadrant(shapeRenderer, boardX + 9 * cellSize, boardY + 9 * cellSize, quadSize, PlayerColor.GREEN);
-        // Blue - top-left
-        drawQuadrant(shapeRenderer, boardX, boardY + 9 * cellSize, quadSize, PlayerColor.BLUE);
+        // Corner 0: bottom-left
+        drawQuadrant(shapeRenderer, boardX, boardY, quadSize, cornerConfig.getColorForCorner(0));
+        // Corner 3: bottom-right
+        drawQuadrant(shapeRenderer, boardX + 9 * cellSize, boardY, quadSize, cornerConfig.getColorForCorner(3));
+        // Corner 2: top-right
+        drawQuadrant(shapeRenderer, boardX + 9 * cellSize, boardY + 9 * cellSize, quadSize, cornerConfig.getColorForCorner(2));
+        // Corner 1: top-left
+        drawQuadrant(shapeRenderer, boardX, boardY + 9 * cellSize, quadSize, cornerConfig.getColorForCorner(1));
 
         shapeRenderer.end();
 
-        // Draw piece home slots (white circles with shadow)
+        // Draw piece home slots (white circles with shadow) only for active corners
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         for (int c = 0; c < 4; c++) {
+            if (!cornerConfig.isCornerActive(c)) continue;
             for (int p = 0; p < 4; p++) {
-                Vector2 pos = startingAreaPositions[c][p];
+                Vector2 pos = rawCornerStartingAreas[c][p];
                 float cx = pos.x + cellSize / 2f;
                 float cy = pos.y + cellSize / 2f;
 
@@ -207,6 +249,16 @@ public class BoardRenderer {
     }
 
     private void drawQuadrant(ShapeRenderer shapeRenderer, float x, float y, float size, PlayerColor color) {
+        if (color == null) {
+            // Inactive corner: subtle dark wood / slate styling
+            shapeRenderer.setColor(new Color(0.08f, 0.06f, 0.16f, 0.65f));
+            shapeRenderer.rect(x + 2, y + 2, size - 4, size - 4);
+            shapeRenderer.setColor(new Color(0.12f, 0.10f, 0.22f, 0.40f));
+            float inset = cellSize * 0.6f;
+            shapeRenderer.rect(x + inset, y + inset, size - 2 * inset, size - 2 * inset);
+            return;
+        }
+
         Color baseColor = getPlayerColorLight(color);
         Color darkColor = getPlayerColor(color);
 
@@ -258,10 +310,13 @@ public class BoardRenderer {
     private void drawHomeLanes(ShapeRenderer shapeRenderer) {
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
 
-        for (PlayerColor color : PlayerColor.values()) {
+        for (int c = 0; c < 4; c++) {
+            PlayerColor color = cornerConfig.getColorForCorner(c);
+            if (color == null) continue; // Inactive corner: no home lane drawn
+
             Color laneColor = getPlayerColorMedium(color);
             Color laneLight = getPlayerColorLight(color);
-            Vector2[] lane = homeLanePositions[color.ordinal()];
+            Vector2[] lane = rawCornerHomeLanes[c];
 
             for (int i = 0; i < 6; i++) {
                 // Gradient fade toward center (deeper color as i increases)
@@ -301,17 +356,21 @@ public class BoardRenderer {
         shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.2f));
         shapeRenderer.triangle(cx - halfSize + 2, cy - halfSize - 2, cx + halfSize + 2, cy - halfSize - 2, cx + 2, cy - 2);
 
-        // Colored triangles pointing to center
-        shapeRenderer.setColor(getPlayerColor(PlayerColor.RED));
+        // Colored triangles pointing to center (Corner 0=Bottom-Left, Corner 3=Bottom-Right, Corner 2=Top-Right, Corner 1=Top-Left)
+        PlayerColor c0 = cornerConfig.getColorForCorner(0);
+        shapeRenderer.setColor(c0 != null ? getPlayerColor(c0) : new Color(0.10f, 0.08f, 0.20f, 0.6f));
         shapeRenderer.triangle(cx - halfSize, cy - halfSize, cx + halfSize, cy - halfSize, cx, cy);
 
-        shapeRenderer.setColor(getPlayerColor(PlayerColor.YELLOW));
+        PlayerColor c3 = cornerConfig.getColorForCorner(3);
+        shapeRenderer.setColor(c3 != null ? getPlayerColor(c3) : new Color(0.10f, 0.08f, 0.20f, 0.6f));
         shapeRenderer.triangle(cx + halfSize, cy - halfSize, cx + halfSize, cy + halfSize, cx, cy);
 
-        shapeRenderer.setColor(getPlayerColor(PlayerColor.GREEN));
+        PlayerColor c2 = cornerConfig.getColorForCorner(2);
+        shapeRenderer.setColor(c2 != null ? getPlayerColor(c2) : new Color(0.10f, 0.08f, 0.20f, 0.6f));
         shapeRenderer.triangle(cx - halfSize, cy + halfSize, cx + halfSize, cy + halfSize, cx, cy);
 
-        shapeRenderer.setColor(getPlayerColor(PlayerColor.BLUE));
+        PlayerColor c1 = cornerConfig.getColorForCorner(1);
+        shapeRenderer.setColor(c1 != null ? getPlayerColor(c1) : new Color(0.10f, 0.08f, 0.20f, 0.6f));
         shapeRenderer.triangle(cx - halfSize, cy - halfSize, cx - halfSize, cy + halfSize, cx, cy);
 
         // Decorative diamond/star in the very center
@@ -389,8 +448,9 @@ public class BoardRenderer {
         }
 
         for (int c = 0; c < 4; c++) {
+            if (!cornerConfig.isCornerActive(c)) continue;
             for (int i = 0; i < 6; i++) {
-                Vector2 pos = homeLanePositions[c][i];
+                Vector2 pos = rawCornerHomeLanes[c][i];
                 shapeRenderer.rect(pos.x + 1, pos.y + 1, cellSize - 2, cellSize - 2);
             }
         }
@@ -503,37 +563,45 @@ public class BoardRenderer {
     }
 
     private void calculateHomeLanePositions() {
-        // Red home lane: col=7, rows 1..6 (going UP from bottom — Red is bottom-left)
+        // Corner 0 (bottom-left): col=7, rows 1..6 (going UP)
         for (int i = 0; i < 6; i++) {
-            homeLanePositions[PlayerColor.RED.ordinal()][i] =
+            rawCornerHomeLanes[0][i] =
                 new Vector2(boardX + 7 * cellSize, boardY + (i + 1) * cellSize);
         }
 
-        // Blue home lane: row=7, cols 1..6 (going RIGHT from left — Blue is top-left)
+        // Corner 1 (top-left): row=7, cols 1..6 (going RIGHT)
         for (int i = 0; i < 6; i++) {
-            homeLanePositions[PlayerColor.BLUE.ordinal()][i] =
+            rawCornerHomeLanes[1][i] =
                 new Vector2(boardX + (i + 1) * cellSize, boardY + 7 * cellSize);
         }
 
-        // Green home lane: col=7, rows 13..8 (going DOWN from top — Green is top-right)
+        // Corner 2 (top-right): col=7, rows 13..8 (going DOWN)
         for (int i = 0; i < 6; i++) {
-            homeLanePositions[PlayerColor.GREEN.ordinal()][i] =
+            rawCornerHomeLanes[2][i] =
                 new Vector2(boardX + 7 * cellSize, boardY + (13 - i) * cellSize);
         }
 
-        // Yellow home lane: row=7, cols 13..8 (going LEFT from right — Yellow is bottom-right)
+        // Corner 3 (bottom-right): row=7, cols 13..8 (going LEFT)
         for (int i = 0; i < 6; i++) {
-            homeLanePositions[PlayerColor.YELLOW.ordinal()][i] =
+            rawCornerHomeLanes[3][i] =
                 new Vector2(boardX + (13 - i) * cellSize, boardY + 7 * cellSize);
+        }
+
+        // Assign to player colors based on cornerConfig
+        for (PlayerColor color : PlayerColor.values()) {
+            int corner = cornerConfig.getCornerForColor(color);
+            for (int i = 0; i < 6; i++) {
+                homeLanePositions[color.ordinal()][i] = rawCornerHomeLanes[corner][i];
+            }
         }
     }
 
     private void calculateStartingAreaPositions() {
         int[][] areaOffsets = {
-            {1, 1},  // Red: bottom-left (ordinal 0)
-            {1, 10}, // Blue: top-left (ordinal 1)
-            {10, 10},// Green: top-right (ordinal 2)
-            {10, 1}  // Yellow: bottom-right (ordinal 3)
+            {1, 1},   // Corner 0: bottom-left
+            {1, 10},  // Corner 1: top-left
+            {10, 10}, // Corner 2: top-right
+            {10, 1}   // Corner 3: bottom-right
         };
 
         int[][] slotOffsets = {{1, 1}, {3, 1}, {1, 3}, {3, 3}};
@@ -542,7 +610,15 @@ public class BoardRenderer {
             for (int p = 0; p < 4; p++) {
                 float x = boardX + (areaOffsets[c][0] + slotOffsets[p][0]) * cellSize;
                 float y = boardY + (areaOffsets[c][1] + slotOffsets[p][1]) * cellSize;
-                startingAreaPositions[c][p] = new Vector2(x, y);
+                rawCornerStartingAreas[c][p] = new Vector2(x, y);
+            }
+        }
+
+        // Assign to player colors based on cornerConfig
+        for (PlayerColor color : PlayerColor.values()) {
+            int corner = cornerConfig.getCornerForColor(color);
+            for (int p = 0; p < 4; p++) {
+                startingAreaPositions[color.ordinal()][p] = rawCornerStartingAreas[corner][p];
             }
         }
     }
@@ -550,10 +626,22 @@ public class BoardRenderer {
     // ========== Color Helpers ==========
 
     private Color getCellColor(int cellIndex) {
-        if (cellIndex == GameConfig.RED_ENTRY)    return getPlayerColorLight(PlayerColor.RED);
-        if (cellIndex == GameConfig.BLUE_ENTRY)   return getPlayerColorLight(PlayerColor.BLUE);
-        if (cellIndex == GameConfig.GREEN_ENTRY)  return getPlayerColorLight(PlayerColor.GREEN);
-        if (cellIndex == GameConfig.YELLOW_ENTRY) return getPlayerColorLight(PlayerColor.YELLOW);
+        if (cellIndex == GameConfig.RED_ENTRY) {
+            PlayerColor c = cornerConfig.getColorForCorner(0);
+            return c != null ? getPlayerColorLight(c) : CELL_NORMAL;
+        }
+        if (cellIndex == GameConfig.BLUE_ENTRY) {
+            PlayerColor c = cornerConfig.getColorForCorner(1);
+            return c != null ? getPlayerColorLight(c) : CELL_NORMAL;
+        }
+        if (cellIndex == GameConfig.GREEN_ENTRY) {
+            PlayerColor c = cornerConfig.getColorForCorner(2);
+            return c != null ? getPlayerColorLight(c) : CELL_NORMAL;
+        }
+        if (cellIndex == GameConfig.YELLOW_ENTRY) {
+            PlayerColor c = cornerConfig.getColorForCorner(3);
+            return c != null ? getPlayerColorLight(c) : CELL_NORMAL;
+        }
         if (GameConfig.SAFE_CELL_INDICES.contains(cellIndex)) {
             return CELL_SAFE;
         }

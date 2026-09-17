@@ -5,19 +5,26 @@ import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.hiddenpower.ludo.model.Player;
 import com.hiddenpower.ludo.model.PlayerColor;
 import com.hiddenpower.ludo.power.PowerDefinition;
 import com.hiddenpower.ludo.power.PowerInstance;
 import com.hiddenpower.ludo.render.BoardRenderer;
-import com.hiddenpower.ludo.render.Fonts;
 import com.hiddenpower.ludo.render.ScreenScale;
 import com.hiddenpower.ludo.render.UiSkin;
+
+import static com.hiddenpower.ludo.render.ScreenScale.VH;
+import static com.hiddenpower.ludo.render.ScreenScale.VW;
+
+import com.hiddenpower.ludo.power.PowerSelectionLogic;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,28 +41,23 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         void onAllPlayersSelected(List<Player> players);
     }
 
-    private enum Phase { HANDOFF, SELECTING }
+    public enum SelectionPhase { HANDOFF, SELECTING, COMPLETE }
 
     private final List<PowerDefinition> allPowers;
     private final List<Player> players;
     private SelectionCompleteListener listener;
+    private PowerSelectionLogic selectionLogic;
 
+    private OrthographicCamera camera;
+    private FitViewport viewport;
     private ShapeRenderer shapeRenderer;
     private SpriteBatch spriteBatch;
-    private BitmapFont titleFont;
-    private BitmapFont cardNameFont;
-    private BitmapFont cardDescFont;
-    private BitmapFont categoryFont;
-    private BitmapFont buttonFont;
-    private BitmapFont handoffFont;
-    private BitmapFont handoffSubFont;
+    private BitmapFont titleFont, cardNameFont, cardDescFont, categoryFont, buttonFont, handoffFont, handoffSubFont;
     private GlyphLayout glyphLayout;
 
-    private int screenWidth  = 800;
-    private int screenHeight = 800;
-    private float stateTime  = 0f;
+    private float stateTime = 0f;
 
-    private Phase phase      = Phase.HANDOFF;
+    private SelectionPhase phase = SelectionPhase.HANDOFF;
     private int currentPlayerIndex = 0;
 
     // Card layout (derived via ScreenScale at runtime)
@@ -72,30 +74,64 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
     private float readyX, readyY, readyW, readyH;
 
     public PowerSelectionScreen(List<PowerDefinition> allPowers, List<Player> players) {
+        if (allPowers == null || allPowers.isEmpty()) {
+            throw new IllegalArgumentException("allPowers must not be null or empty");
+        }
+        if (players == null || players.isEmpty()) {
+            throw new IllegalArgumentException("players must not be null or empty");
+        }
         this.allPowers = allPowers;
         this.players   = players;
+        this.selectionLogic = new PowerSelectionLogic(allPowers);
     }
 
     public void setSelectionCompleteListener(SelectionCompleteListener l) {
         this.listener = l;
     }
 
+    public SelectionPhase getPhase() { return phase; }
+    public int getCurrentPlayerIndex() { return currentPlayerIndex; }
+    public Player getCurrentPlayer() {
+        return (currentPlayerIndex >= 0 && currentPlayerIndex < players.size()) ? players.get(currentPlayerIndex) : null;
+    }
+    public boolean isAllPlayersConfirmed() {
+        return currentPlayerIndex >= players.size();
+    }
+    public PowerSelectionLogic getSelectionLogic() {
+        return selectionLogic;
+    }
+    public void confirmReady() {
+        phase = SelectionPhase.SELECTING;
+        selected.clear();
+    }
+    public boolean confirmSelection() {
+        if (phase != SelectionPhase.SELECTING) return false;
+        if (selectionLogic != null && selectionLogic.isConfirmable()) {
+            Player current = players.get(currentPlayerIndex);
+            current.setPowers(selectionLogic.confirm());
+            advancePlayer();
+            return true;
+        }
+        if (selected.size() == 2) {
+            applySelection();
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public void show() {
+        camera   = ScreenScale.newCamera();
+        viewport = ScreenScale.newViewport(camera);
         shapeRenderer  = new ShapeRenderer();
         spriteBatch    = new SpriteBatch();
         glyphLayout    = new GlyphLayout();
-
-        screenWidth  = Gdx.graphics.getWidth();
-        screenHeight = Gdx.graphics.getHeight();
-        ScreenScale.update(screenWidth, screenHeight);
         generateFonts();
-
         shuffledPowers = new ArrayList<>(allPowers);
         Collections.shuffle(shuffledPowers);
-
         layout();
         Gdx.input.setInputProcessor(this);
+        checkAdvanceIfAi();
     }
 
     private void generateFonts() {
@@ -106,34 +142,34 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         if (buttonFont     != null) buttonFont.dispose();
         if (handoffFont    != null) handoffFont.dispose();
         if (handoffSubFont != null) handoffSubFont.dispose();
-        titleFont      = Fonts.generate(ScreenScale.sp(30), new Color(1f, 0.88f, 0.28f, 1f), true);
-        cardNameFont   = Fonts.generate(ScreenScale.sp(20), new Color(0.96f, 0.94f, 1.00f, 1f), true);
-        cardDescFont   = Fonts.generate(ScreenScale.sp(13), new Color(0.72f, 0.70f, 0.82f, 1f), false);
-        categoryFont   = Fonts.generate(ScreenScale.sp(12), new Color(1f, 1f, 1f, 1f), true);
-        buttonFont     = Fonts.generate(ScreenScale.sp(22), new Color(0.10f, 0.06f, 0.02f, 1f), false);
-        handoffFont    = Fonts.generate(ScreenScale.sp(38), new Color(1f, 0.88f, 0.28f, 1f), true);
-        handoffSubFont = Fonts.generate(ScreenScale.sp(20), new Color(0.75f, 0.72f, 0.88f, 1f), false);
+        titleFont      = ScreenScale.font(VW * 0.063f, new Color(1f, 0.88f, 0.28f, 1f), true);
+        cardNameFont   = ScreenScale.font(VW * 0.042f, new Color(0.96f, 0.94f, 1.00f, 1f), true);
+        cardDescFont   = ScreenScale.font(VW * 0.027f, new Color(0.72f, 0.70f, 0.82f, 1f), false);
+        categoryFont   = ScreenScale.font(VW * 0.025f, new Color(1f, 1f, 1f, 1f), true);
+        buttonFont     = ScreenScale.font(VW * 0.046f, new Color(0.10f, 0.06f, 0.02f, 1f), false);
+        handoffFont    = ScreenScale.font(VW * 0.079f, new Color(1f, 0.88f, 0.28f, 1f), true);
+        handoffSubFont = ScreenScale.font(VW * 0.042f, new Color(0.75f, 0.72f, 0.88f, 1f), false);
     }
 
     private void layout() {
-        cardW    = Math.min(ScreenScale.dp(320), (screenWidth - ScreenScale.dp(40)) / COLS);
-        cardH    = ScreenScale.dp(130);
-        cardGapX = ScreenScale.dp(20);
-        cardGapY = ScreenScale.dp(16);
+        cardW    = VW * 0.450f;              // 45vw each
+        cardH    = VH * 0.163f;             // 16.3vh
+        cardGapX = VW * 0.042f;             // 4.2vw
+        cardGapY = VH * 0.020f;             // 2vh
 
         int rows = (int) Math.ceil(shuffledPowers.size() / (float) COLS);
         float totalW = COLS * cardW + (COLS - 1) * cardGapX;
-        gridStartX = (screenWidth - totalW) / 2f;
+        gridStartX = (VW - totalW) / 2f;
         float totalH = rows * cardH + (rows - 1) * cardGapY;
-        gridStartY = screenHeight - ScreenScale.dp(90) - totalH;
+        gridStartY = VH - VH * 0.113f - totalH;
 
-        confirmW = ScreenScale.dp(260); confirmH = ScreenScale.dp(58);
-        confirmX = (screenWidth - confirmW) / 2f;
-        confirmY = ScreenScale.dp(20);
+        confirmW = VW * 0.542f; confirmH = VH * 0.073f;
+        confirmX = (VW - confirmW) / 2f;
+        confirmY = VH * 0.025f;
 
-        readyW = ScreenScale.dp(260); readyH = ScreenScale.dp(62);
-        readyX = (screenWidth - readyW) / 2f;
-        readyY = screenHeight * 0.25f;
+        readyW = VW * 0.542f; readyH = VH * 0.078f;
+        readyX = (VW - readyW) / 2f;
+        readyY = VH * 0.25f;
     }
 
     @Override
@@ -145,16 +181,21 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
+        viewport.apply();
+        shapeRenderer.setProjectionMatrix(camera.combined);
+        spriteBatch.setProjectionMatrix(camera.combined);
+
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        // Shimmer background
-        float scroll = (stateTime * 24f) % 60f;
-        for (int i = -2; i < screenHeight / 40 + 2; i++) {
+        float stripeH  = VH * 0.023f;
+        float stripeGap = VH * 0.050f;
+        float scroll = (stateTime * VH * 0.030f) % stripeGap;
+        for (int i = -2; i < VH / stripeGap + 2; i++) {
             shapeRenderer.setColor(new Color(0.11f, 0.09f, 0.20f, 0.40f));
-            shapeRenderer.rect(0, i * 40f + scroll, screenWidth, 18f);
+            shapeRenderer.rect(0, i * stripeGap + scroll, VW, stripeH);
         }
         shapeRenderer.end();
 
-        if (phase == Phase.HANDOFF) {
+        if (phase == SelectionPhase.HANDOFF) {
             renderHandoff();
         } else {
             renderSelection();
@@ -169,17 +210,17 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         // Player colour glow
         float glow = 0.10f + 0.06f * MathUtils.sin(stateTime * 2.2f);
         shapeRenderer.setColor(new Color(pc.r, pc.g, pc.b, glow));
-        shapeRenderer.circle(screenWidth / 2f, screenHeight * 0.62f, screenWidth * 0.5f);
+        shapeRenderer.circle(VW / 2f, VH * 0.62f, VW * 0.5f);
         // Avatar circle
         shapeRenderer.setColor(new Color(pc.r * 0.3f, pc.g * 0.3f, pc.b * 0.3f, 0.9f));
-        shapeRenderer.circle(screenWidth / 2f, screenHeight * 0.62f, 70f);
+        shapeRenderer.circle(VW / 2f, VH * 0.62f, 70f);
         shapeRenderer.setColor(pc);
-        shapeRenderer.circle(screenWidth / 2f, screenHeight * 0.62f, 55f);
+        shapeRenderer.circle(VW / 2f, VH * 0.62f, 55f);
         shapeRenderer.setColor(new Color(1f, 1f, 1f, 0.25f));
-        shapeRenderer.circle(screenWidth / 2f - 18f, screenHeight * 0.62f + 18f, 22f);
+        shapeRenderer.circle(VW / 2f - 18f, VH * 0.62f + 18f, 22f);
         // Initial letter circle bg
         shapeRenderer.setColor(new Color(0f, 0f, 0f, 0.4f));
-        shapeRenderer.circle(screenWidth / 2f, screenHeight * 0.62f, 26f);
+        shapeRenderer.circle(VW / 2f, VH * 0.62f, 26f);
         // Ready button glow
         float rPulse = 0.25f + 0.15f * MathUtils.sin(stateTime * 3f);
         shapeRenderer.setColor(new Color(1f, 0.82f, 0.12f, rPulse));
@@ -190,14 +231,21 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
 
         spriteBatch.begin();
         handoffFont.setColor(new Color(1f, 0.88f, 0.28f, 1f));
-        handoffFont.draw(spriteBatch, colorName(p.getColor()) + " Player", screenWidth / 2f - 130f, screenHeight * 0.82f);
+        String pLabel = p.getDisplayName() + " (" + colorName(p.getColor()) + ")";
+        glyphLayout.setText(handoffFont, pLabel);
+        handoffFont.draw(spriteBatch, pLabel, (VW - glyphLayout.width) / 2f, VH * 0.82f);
         handoffSubFont.setColor(new Color(0.75f, 0.72f, 0.88f, 1f));
-        handoffSubFont.draw(spriteBatch, "Pass the device to this player.", screenWidth / 2f - 155f, screenHeight * 0.74f);
-        handoffSubFont.draw(spriteBatch, "Don't show the screen to others!", screenWidth / 2f - 162f, screenHeight * 0.70f);
+        String passMsg = "Pass the device to " + p.getDisplayName() + ".";
+        glyphLayout.setText(handoffSubFont, passMsg);
+        handoffSubFont.draw(spriteBatch, passMsg, (VW - glyphLayout.width) / 2f, VH * 0.74f);
+        String secretMsg = "Don't show the screen to others!";
+        glyphLayout.setText(handoffSubFont, secretMsg);
+        handoffSubFont.draw(spriteBatch, secretMsg, (VW - glyphLayout.width) / 2f, VH * 0.70f);
         // Initial
         handoffFont.setColor(new Color(1f, 1f, 1f, 0.9f));
-        String init = colorName(p.getColor()).substring(0, 1);
-        handoffFont.draw(spriteBatch, init, screenWidth / 2f - 13f, screenHeight * 0.62f + 16f);
+        String init = p.getDisplayName().substring(0, 1).toUpperCase();
+        glyphLayout.setText(handoffFont, init);
+        handoffFont.draw(spriteBatch, init, (VW - glyphLayout.width) / 2f, VH * 0.62f + glyphLayout.height / 2f);
 
         buttonFont.setColor(new Color(0.10f, 0.06f, 0.02f, 1f));
         glyphLayout.setText(buttonFont, "I'M READY");
@@ -212,7 +260,7 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         // Title bar
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         shapeRenderer.setColor(new Color(pc.r * 0.2f, pc.g * 0.2f, pc.b * 0.2f, 0.9f));
-        shapeRenderer.rect(0, screenHeight - 76f, screenWidth, 76f);
+        shapeRenderer.rect(0, VH - 76f, VW, 76f);
         shapeRenderer.end();
 
         // Power cards
@@ -223,7 +271,7 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         // Bottom tray (selected count)
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         shapeRenderer.setColor(new Color(0.08f, 0.06f, 0.16f, 0.95f));
-        shapeRenderer.rect(0, 0, screenWidth, 88f);
+        shapeRenderer.rect(0, 0, VW, 88f);
         shapeRenderer.end();
 
         // Confirm button
@@ -233,10 +281,10 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         spriteBatch.begin();
         // Title
         titleFont.setColor(pc);
-        titleFont.draw(spriteBatch, colorName(p.getColor()) + " - Pick 2 Powers", 18f, screenHeight - 26f);
+        titleFont.draw(spriteBatch, p.getDisplayName() + " - Pick 2 Powers", 18f, VH - 26f);
         cardDescFont.setColor(new Color(0.65f, 0.62f, 0.78f, 1f));
         cardDescFont.draw(spriteBatch, "Tap a card to select/deselect. Selected: " + selected.size() + "/2",
-                18f, screenHeight - 50f);
+                18f, VH - 50f);
 
         buttonFont.setColor(canConfirm ? new Color(0.10f, 0.06f, 0.02f, 1f) : new Color(0.45f, 0.43f, 0.50f, 1f));
         glyphLayout.setText(buttonFont, "CONFIRM");
@@ -335,13 +383,14 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
 
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-        float worldY = screenHeight - screenY;
+        Vector3 t = ScreenScale.unproject(viewport, screenX, screenY);
 
-        if (phase == Phase.HANDOFF) {
-            if (screenX >= readyX && screenX <= readyX + readyW &&
-                worldY >= readyY && worldY <= readyY + readyH) {
+        if (phase == SelectionPhase.HANDOFF) {
+            if (t.x >= readyX && t.x <= readyX + readyW &&
+                t.y >= readyY && t.y <= readyY + readyH) {
+                com.hiddenpower.ludo.audio.AudioManager.getInstance().playButtonClick();
                 selected.clear();
-                phase = Phase.SELECTING;
+                phase = SelectionPhase.SELECTING;
                 return true;
             }
             return false;
@@ -349,8 +398,9 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
 
         // Confirm
         if (selected.size() == 2 &&
-            screenX >= confirmX && screenX <= confirmX + confirmW &&
-            worldY >= confirmY && worldY <= confirmY + confirmH) {
+            t.x >= confirmX && t.x <= confirmX + confirmW &&
+            t.y >= confirmY && t.y <= confirmY + confirmH) {
+            com.hiddenpower.ludo.audio.AudioManager.getInstance().playButtonClick();
             applySelection();
             return true;
         }
@@ -362,7 +412,8 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
             int row = i / COLS;
             float x = gridStartX + col * (cardW + cardGapX);
             float y = gridStartY + (totalRows - 1 - row) * (cardH + cardGapY);
-            if (screenX >= x && screenX <= x + cardW && worldY >= y && worldY <= y + cardH) {
+            if (t.x >= x && t.x <= x + cardW && t.y >= y && t.y <= y + cardH) {
+                com.hiddenpower.ludo.audio.AudioManager.getInstance().playButtonHover();
                 if (selected.contains(i)) {
                     selected.remove(Integer.valueOf(i));
                 } else if (selected.size() < 2) {
@@ -380,22 +431,36 @@ public class PowerSelectionScreen extends InputAdapter implements Screen {
         for (int idx : selected) { defs.add(shuffledPowers.get(idx)); }
         current.setPowers(new PowerInstance[]{ new PowerInstance(defs.get(0)), new PowerInstance(defs.get(1)) });
 
+        advancePlayer();
+    }
+
+    private void advancePlayer() {
         currentPlayerIndex++;
+        checkAdvanceIfAi();
+    }
+
+    private void checkAdvanceIfAi() {
+        while (currentPlayerIndex < players.size() && players.get(currentPlayerIndex).isAi()) {
+            Player bot = players.get(currentPlayerIndex);
+            List<PowerDefinition> pool = new ArrayList<>(allPowers);
+            Collections.shuffle(pool);
+            bot.setPowers(new PowerInstance[]{
+                new PowerInstance(pool.get(0)),
+                new PowerInstance(pool.get(1))
+            });
+            currentPlayerIndex++;
+        }
         if (currentPlayerIndex >= players.size()) {
+            phase = SelectionPhase.COMPLETE;
             if (listener != null) listener.onAllPlayersSelected(players);
         } else {
-            phase = Phase.HANDOFF;
+            selected.clear();
+            selectionLogic = new PowerSelectionLogic(allPowers);
+            phase = SelectionPhase.HANDOFF;
         }
     }
 
-    @Override
-    public void resize(int width, int height) {
-        screenWidth  = width;
-        screenHeight = height;
-        ScreenScale.update(width, height);
-        generateFonts();
-        layout();
-    }
+    @Override public void resize(int w, int h) { viewport.update(w, h, true); }
 
     @Override public void pause()  { }
     @Override public void resume() { }

@@ -13,6 +13,8 @@ public class Player {
     private int consecutiveSixCount;
     private int rank; // 0 = not yet ranked
     private boolean eliminated; // all pieces in final home
+    private boolean isAi;
+    private String displayName;
 
     /**
      * Creates a new player with 4 pieces in the starting area.
@@ -32,6 +34,8 @@ public class Player {
         this.consecutiveSixCount = 0;
         this.rank = 0;
         this.eliminated = false;
+        this.isAi = false;
+        this.displayName = null;
     }
 
     public PlayerColor getColor() {
@@ -74,8 +78,24 @@ public class Player {
         this.eliminated = eliminated;
     }
 
+    public boolean isAi() {
+        return isAi;
+    }
+
+    public void setAi(boolean isAi) {
+        this.isAi = isAi;
+    }
+
+    public String getDisplayName() {
+        return (displayName != null && !displayName.trim().isEmpty()) ? displayName : color.name();
+    }
+
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
+    }
+
     @Override
     public String toString() {
-        return "Player[" + color + ", rank=" + rank + ", eliminated=" + eliminated + "]";
+        return "Player[" + color + ", name=" + getDisplayName() + ", isAi=" + isAi + ", rank=" + rank + ", eliminated=" + eliminated + "]";
     }
 }
